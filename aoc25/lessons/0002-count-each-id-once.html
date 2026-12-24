@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Count each ID once: HashSet and overflow</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0002 · Day 2 · about 15 minutes</div>
+  <h1>Count each ID once: <code>HashSet</code> and overflow</h1>
+  <p class="lede">Use a <code>HashSet</code> to stop one number being counted three times, and <code>checked_mul</code> to stop big numbers quietly wrapping round.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 2 is where a solution first gave the right-looking answer for the wrong reason. The commit history reads “refactor”, then “fix with hashset”, then “final answer”. Seeing <em>why</em> the set fixed it is exactly the judgement the mission asks for. The puzzle is <a href="https://adventofcode.com/2025/day/2">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what does <code>?</code> do with an <code>Err</code>? Why is <code>rem_euclid</code> safer than <code>%</code> on a dial? What does the <code>name</code> in <code>Cargo.toml</code> decide? Check against <a href="0001-turn-the-dial.html">lesson 0001</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>Day 2 has two versions: <a href="../day2/src/main_hashset.rs"><code>day2/src/main_hashset.rs</code></a> (the “fix with hashset” commit) and <a href="../day2/src/main.rs"><code>day2/src/main.rs</code></a> (the final one). The set version, at its heart:</p>
+<pre>for x in lower..=upper {
+    let val = x.saturating_mul(denom);
+    if r == 2 {
+        set_p1.insert(val);
+    }
+    set_p2.insert(val);
+}</pre>
+<p>And a helper from the final version:</p>
+<pre>fn pow10(n: usize) -&gt; Option&lt;u128&gt; {
+    let mut v: u128 = 1;
+    for _ in 0..n {
+        v = v.checked_mul(10)?;
+    }
+    Some(v)
+}</pre>
+
+<h2>The algorithm idea: build the repeats, don't search for them</h2>
+<p>A number made of a <em>d</em>-digit block <em>x</em> written <em>r</em> times is <em>x</em> times a fixed multiplier: 123123 is 123 × 1001, and 121212 is 12 × 10101. The code calls the multiplier <code>denom</code> and computes it as (10<sup><em>dr</em></sup> − 1) / (10<sup><em>d</em></sup> − 1). So for each range it never loops over every ID. It works out the lowest and highest block that land inside the range (<code>lower</code> and <code>upper</code>) and only visits those.</p>
+<p>The catch: 222222 is “2” six times, “22” three times and “222” twice. Loop over every (<em>d</em>, <em>r</em>) pair and you find it three times. Two fixes, one per file:</p>
+<ul>
+  <li><strong>The set</strong> (<code>main_hashset.rs</code>): put every value in a <code>HashSet</code>, which keeps one copy of each, then add them up.</li>
+  <li><strong>The maths</strong> (<code>main.rs</code>): only count blocks that aren't themselves repeats, using the Möbius function μ to subtract the overcounts. μ(<em>n</em>) is (−1)<sup><em>k</em></sup> when <em>n</em> is a product of <em>k</em> different primes, and 0 otherwise.<sup class="cite"><a href="https://en.wikipedia.org/wiki/M%C3%B6bius_function">[1]</a></sup> Faster, and much harder to read.</li>
+</ul>
+
+<h2>The Rust ideas</h2>
+<ul>
+  <li><strong><code>HashSet::insert</code> returns a <code>bool</code>:</strong> <code>true</code> if the value is new; <code>false</code> if it was already there, in which case “the set is not modified”.<sup class="cite"><a href="https://doc.rust-lang.org/std/collections/struct.HashSet.html">[2]</a></sup> That return value is a free duplicate detector.</li>
+  <li><strong>Overflow:</strong> in a debug build an overflowing integer panics; with <code>--release</code> it wraps round silently, and “relying on integer overflow's wrapping behavior is considered an error.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch03-02-data-types.html">[3]</a></sup> <code>checked_mul</code> returns <code>None</code> if overflow occurred;<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.i64.html">[4]</a></sup> <code>saturating_*</code> sticks at the type's maximum.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch03-02-data-types.html">[3]</a></sup></li>
+  <li><strong><code>?</code> works on <code>Option</code> too:</strong> in <code>pow10</code>, a <code>None</code> from <code>checked_mul</code> makes the whole function return <code>None</code>. You can only do that in a function that itself returns <code>Option</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[5]</a></sup></li>
+  <li><strong><code>u128</code></strong> is the 128-bit unsigned integer,<sup class="cite"><a href="https://doc.rust-lang.org/book/ch03-02-data-types.html">[3]</a></sup> so it holds up to 2<sup>128</sup> − 1, about 3.4 × 10<sup>38</sup>: plenty of room for sums of ten-digit IDs.</li>
+</ul>
+
+<div class="note"><strong>Which file runs?</strong> Only <code>src/main.rs</code>. Cargo builds a binary from <code>src/main.rs</code> and from files in <code>src/bin/</code>,<sup class="cite"><a href="https://doc.rust-lang.org/cargo/reference/cargo-targets.html">[6]</a></sup> so <code>main_hashset.rs</code> sits there uncompiled. And <code>cargo clippy</code> lists 17 suggestions for <code>main.rs</code>, among them “manually reimplementing <code>div_ceil</code>”: the standard library already has the helper the code writes by hand.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it:
+<pre>cd aoc25/day2
+cargo test
+cargo run</pre>
+  Three tests pass, and two sums print.</li>
+  <li><strong>Your turn: run the set version.</strong> From <code>aoc25/</code>, make a scratch copy and give the old file a home in <code>src/bin/</code>:
+<pre>cp -r day2 ../tmp/day2-scratch &amp;&amp; cd ../tmp/day2-scratch
+mkdir -p src/bin &amp;&amp; cp src/main_hashset.rs src/bin/hashset.rs
+cargo run --bin hashset</pre>
+  Same two sums as <code>cargo run --bin day2</code>. Plain <code>cargo run</code> now refuses: with two binaries it “could not determine which binary to run”.</li>
+  <li><strong>Break it on purpose:</strong> in <code>src/bin/hashset.rs</code>, change <code>set_p2.insert(val);</code> to
+<pre>if !set_p2.insert(val) { eprintln!("duplicate: {val}"); }</pre>
+  Predict how many times 222222 is reported, then run <code>cargo run --bin hashset</code>. (Twice: the second and third time it's found.) Each line is a number the set saved you from counting again.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can spot double counting, fix it with a set, and say why the final version could drop the set.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="insert returns false and leaves the set unchanged when the value is already there.">
+    <legend>1. What does <code>set.insert(v)</code> return if <code>v</code> is already in the set?</legend>
+    <label><input type="radio" name="q1" value="a"> The previously stored copy</label>
+    <label><input type="radio" name="q1" value="b"> A panic with message</label>
+    <label><input type="radio" name="q1" value="c"> The boolean value <code>false</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Release builds don't check for overflow; they wrap round silently.">
+    <legend>2. A plain <code>a * b</code> overflows in a <code>--release</code> build. What happens?</legend>
+    <label><input type="radio" name="q2" value="a"> It wraps round with no warning</label>
+    <label><input type="radio" name="q2" value="b"> It panics and stops the program</label>
+    <label><input type="radio" name="q2" value="c"> It returns <code>None</code> to the caller</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="222222 is 2×6, 22×3 and 222×2, so looping over every (d, r) finds it three times.">
+    <legend>3. Why did the solution need a set at all?</legend>
+    <label><input type="radio" name="q3" value="a"> The input ranges were not sorted</label>
+    <label><input type="radio" name="q3" value="b"> One number repeats several block lengths</label>
+    <label><input type="radio" name="q3" value="c"> A <code>Vec</code> cannot hold <code>u128</code> values</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/std/collections/struct.HashSet.html"><code>HashSet</code> in the standard library docs</a>. Read the top section and the <code>insert</code> and <code>contains</code> entries.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “walk me through why <code>denom</code> is 1001 for a three-digit block repeated twice”, or “when would I pick <code>checked_mul</code> over <code>saturating_mul</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-turn-the-dial.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-pick-the-biggest-digits.html">Next: 0003 Pick the biggest digits</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Grids and neighbours: Vec&lt;Vec&lt;char&gt;&gt; and safe offsets</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0004 · Day 4 · about 15 minutes</div>
+  <h1>Grids and neighbours: <code>Vec&lt;Vec&lt;char&gt;&gt;</code> and safe offsets</h1>
+  <p class="lede">Load a grid, look at the eight cells round each one without falling off the edge, and repeat a change until nothing moves.</p>
+</header>
+
+<p><strong>Mission link:</strong> grids come back in days 6, 7 and 9, and “one off the edge” is the kind of bug a small example input can easily miss. Day 4's puzzle is <a href="https://adventofcode.com/2025/day/4">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what does an iterator chain do before you call <code>collect</code> or <code>sum</code>? What's <code>b'0'</code>, and what type is it? On a tie, which digit does the day 3 greedy loop keep? Check against <a href="0003-pick-the-biggest-digits.html">lesson 0003</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day4/src/main.rs"><code>day4/src/main.rs</code></a>. Loading the grid:</p>
+<pre>let grid: Vec&lt;Vec&lt;char&gt;&gt; = input
+    .lines()
+    .map(|line| line.chars().collect())
+    .collect();</pre>
+<p>Checking a neighbour, in <code>count_neighbors</code>:</p>
+<pre>let nr = r as isize + dr;
+let nc = c as isize + dc;
+if nr &gt;= 0 &amp;&amp; nr &lt; rows as isize &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols as isize {</pre>
+
+<h2>The Rust idea: indexes can't be negative</h2>
+<ul>
+  <li><strong>Two <code>collect</code>s:</strong> the inner one turns each line into a <code>Vec&lt;char&gt;</code>; the outer one gathers the rows. The type on <code>let grid</code> tells both what to build. You read a cell as <code>grid[r][c]</code>: row first, then column.</li>
+  <li><strong><code>usize</code> and <code>isize</code>:</strong> indexes are <code>usize</code>, which can't go below zero; <code>isize</code> is its signed twin, the same size.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch03-02-data-types.html">[1]</a></sup> The offsets <code>dr</code> and <code>dc</code> run from −1 to 1, so the code converts to <code>isize</code>, adds, checks the bounds, and only then converts back.</li>
+  <li><strong>Indexing panics:</strong> <code>v[i]</code> past the end makes the program panic, while <code>v.get(i)</code> returns <code>None</code> instead.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch08-01-vectors.html">[2]</a></sup> The bounds check is what keeps <code>grid[nr as usize]</code> safe.</li>
+  <li><strong>Borrow, don't copy:</strong> <code>count_neighbors(grid: &amp;[Vec&lt;char&gt;], …)</code> takes a borrowed slice of rows, so every call reads the same grid without copying it.</li>
+</ul>
+
+<h2>The algorithm idea: find, then change, then repeat</h2>
+<p>Part 1 counts, for each <code>@</code>, how many of its eight neighbours are also <code>@</code>. Part 2 repeats a change until nothing more can change, a <em>fixed point</em>:</p>
+<pre>loop {
+    let accessible = find_accessible_positions(&amp;grid);
+    if accessible.is_empty() {
+        break;
+    }</pre>
+<p>Each round has two phases. First it <em>finds</em> every cell to remove, into a separate <code>Vec</code>. Only then does it <em>change</em> the grid. If it removed cells while still scanning, a cell's neighbour count would depend on the order of the scan. Collecting first keeps each round fair.</p>
+
+<div class="note"><strong>From the history:</strong> the last day 4 commit is “println debug grid and neighbor count”, and the <code>println!</code> lines are still there, commented out. Printing the state each round is a perfectly good debugger. You'll use it below.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it:
+<pre>cd aoc25/day4
+cargo test
+cargo run</pre>
+  Five tests pass, and two numbers print.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day4 ../tmp/day4-scratch &amp;&amp; cd ../tmp/day4-scratch</code>. In <code>count_neighbors</code>, delete <code>nr &gt;= 0 &amp;&amp;</code> from the <code>if</code>. Predict what happens to a roll in the top row. Run <code>cargo test</code>: every test panics with “index out of bounds … the index is 18446744073709551615”. That's −1 converted to <code>usize</code>: it wrapped round to the largest possible index.</li>
+  <li><strong>Your turn:</strong> put the deleted check back. In <code>find_accessible_positions</code>, uncomment the line that prints <code>accessables</code>, and <code>cargo run</code>. You'll see how many rolls each round removes, shrinking to <code>0</code>. Is the first count the same as part 1's answer? Why should it be?</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can walk a grid's neighbours without going off the edge, and run a “repeat until stable” loop that changes things fairly.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="usize can't hold -1, so the code adds the offset in isize and checks before converting back.">
+    <legend>1. Why convert <code>r</code> to <code>isize</code> before adding <code>dr</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> The sum can be minus one</label>
+    <label><input type="radio" name="q1" value="b"> Vectors are indexed with <code>isize</code> values</label>
+    <label><input type="radio" name="q1" value="c"> Adding <code>usize</code> values is always slower</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Changing the grid mid-scan would make later counts depend on cells already removed this round.">
+    <legend>2. Why does part 2 collect the cells first and remove them afterwards?</legend>
+    <label><input type="radio" name="q2" value="a"> Rust forbids changing a <code>Vec</code> in loops</label>
+    <label><input type="radio" name="q2" value="b"> Removing cells one by one is slower</label>
+    <label><input type="radio" name="q2" value="c"> Every count that round sees one grid</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Indexing past the end panics; get returns None instead.">
+    <legend>3. What does <code>v.get(99)</code> return for a five-item <code>Vec</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> It panics straight away</label>
+    <label><input type="radio" name="q3" value="b"> It returns <code>None</code> instead</label>
+    <label><input type="radio" name="q3" value="c"> It returns zero instead</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch08-01-vectors.html">The Rust Book, 8.1: Storing lists of values with vectors</a>. Read “Reading Elements of Vectors”, on indexing versus <code>get</code>.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “rewrite <code>count_neighbors</code> with <code>checked_add_signed</code> or <code>get</code>, and compare it with mine”, or “what would change if the grid wrapped round at the edges?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0003-pick-the-biggest-digits.html">Previous: 0003</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0005-merge-the-ranges.html">Next: 0005 Merge the ranges</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Printing and comments</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0001 · about 15 minutes</div>
+  <h1>Printing and comments</h1>
+  <p class="lede">Predict exactly what <code>puts</code> prints, pick the right quotes, and switch a line off with <code>#</code>.</p>
+</header>
+
+<p><strong>Mission link:</strong> every script you write has to show its results. Before sums, input or anything clever, you need to know what <code>puts</code> does with a string, and how to leave notes in the code that Ruby ignores.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex1.rb"><code>ex1.rb</code></a> and <a href="../ex2.rb"><code>ex2.rb</code></a>.</p>
+<pre>puts 'Yay! Printing.'
+puts "I'd much rather you 'not'."
+puts 'I "said" do not touch this.'</pre>
+<pre>puts "I could have code like this." # and the comment after is ignored
+
+# You can also use a comment to "disable" or comment out a piece of code:
+# puts "This won't run."</pre>
+
+<h2>The idea</h2>
+<p><strong><code>puts</code> writes a line.</strong> It writes each object it's given and “writes a newline after each that does not already end with a newline sequence”. Called with no arguments, it writes just a newline.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/IO.html#method-i-puts">[1]</a></sup></p>
+<p><strong>Two kinds of quotes.</strong> Double-quoted strings allow escapes such as <code>\n</code> and interpolation with <code>#{...}</code>. Single-quoted strings do neither: the only escapes they understand are <code>\'</code> and <code>\\</code>.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">[2]</a></sup> Either kind can hold the <em>other</em> kind of quote mark without fuss, which is all ex1's last two lines do.</p>
+<p><strong>Comments.</strong> “Inline comments start with the <code>#</code> character and continue until the end of the line.” They can sit on a line of their own or at the end of a line of code. For a block of lines there's <code>=begin</code> … <code>=end</code>, each at the very start of its own line.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/comments_rdoc.html">[3]</a></sup></p>
+<div class="note">A <code>#</code> inside a string is not a comment: <code>"#{x}"</code> is interpolation, which you'll meet in <a href="0003-strings-that-build-themselves.html">lesson 0003</a>.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From the <code>ruby/</code> folder, run both:
+<pre>ruby ex1.rb
+ruby ex2.rb</pre>
+  ex1 prints seven lines; ex2 prints two. The commented-out <code>puts</code> doesn't run.</li>
+  <li><strong>Break it on purpose:</strong> predict what happens if you put <code>I'd much rather</code> in single quotes. Try it in Ruby's one-liner mode, not the file:
+<pre>ruby -e "puts 'I'd much rather'"</pre>
+  The apostrophe ends the string early, and Ruby reports a syntax error.</li>
+  <li><strong>Your turn:</strong> copy the file to a scratch folder and change the copy, never the original:
+<pre>mkdir -p ../tmp/ruby &amp;&amp; cp ex2.rb ../tmp/ruby/ex2.rb
+ruby ../tmp/ruby/ex2.rb</pre>
+  Wrap the two <code>puts</code> lines in <code>=begin</code> / <code>=end</code> so nothing prints, then indent the <code>=begin</code> by one space and read the error.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can say, before you run it, how many lines a script of <code>puts</code> calls prints, and why a commented line doesn't.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="puts adds a newline only if the string doesn't already end with one.">
+    <legend>1. <code>puts "done\n"</code>: how many newlines reach the screen?</legend>
+    <label><input type="radio" name="q1" value="a"> Two, one from each source</label>
+    <label><input type="radio" name="q1" value="b"> One, puts adds no extra</label>
+    <label><input type="radio" name="q1" value="c"> None, the escape is ignored</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Single quotes don't interpolate, so the characters #{name} print as they are.">
+    <legend>2. What does <code>puts '#{name}'</code> print?</legend>
+    <label><input type="radio" name="q2" value="a"> The value of the variable</label>
+    <label><input type="radio" name="q2" value="b"> Nothing, it is a comment</label>
+    <label><input type="radio" name="q2" value="c"> The seven characters, exactly typed</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="=begin and =end can't be indented; doing so is a syntax error.">
+    <legend>3. Where must <code>=begin</code> go?</legend>
+    <label><input type="radio" name="q3" value="a"> At the start of a line</label>
+    <label><input type="radio" name="q3" value="b"> Just after the code it hides</label>
+    <label><input type="radio" name="q3" value="c"> Inside a pair of quote marks</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">Ruby 3.3 docs: Literals</a>. Read the “Strings” section, up to “Character literal”.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between <code>puts</code>, <code>print</code> and <code>p</code>?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-numbers-and-operators.html">Next: 0002 Numbers and operators</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

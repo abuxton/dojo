@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Tools that guard a commit</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Go · Lesson 0003 · about 15 minutes</div>
+  <h1>Tools that guard a commit</h1>
+  <p class="lede">Run <code>gofmt</code> and <code>go vet</code>, read a pre-commit config, and tell a working tool from a relic.</p>
+</header>
+
+<p><strong>Mission link:</strong> maintainers of Go tools expect formatted, vetted code in a pull request. This folder has two tooling files from 2020. One is broken in four ways; the other belongs to a tool Go modules replaced. Knowing which is which saves you an afternoon in someone else's repo.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-one-module-two-major-versions.html">Lesson 0001</a>, <a href="0002-a-test-that-passes-here.html">Lesson 0002</a>.)</p>
+<ol>
+  <li>What does <code>-count=1</code> do to <code>go test ./...</code>?</li>
+  <li>What's the difference between <code>t.Errorf</code> and <code>t.Fatalf</code>?</li>
+  <li>Why does the build use <code>rsc.io/sampler v1.3.1</code> and not <code>v1.99.99</code>?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p><a href="../.pre-commit-config.yaml"><code>golang/.pre-commit-config.yaml</code></a> (first six lines of twelve):</p>
+<pre>repos:
+  - repo: git://github.com/Bahjat/pre-commit-golang
+    rev: master
+    hooks:
+      - id: go-fmt-import
+      - id: go-vet</pre>
+<p>It goes on to <code>go-lint</code>, <code>go-unit-tests</code>, <code>gofumpt</code>, <code>go-err-check</code>, <code>go-static-check</code> and <code>golangci-lint</code>. Then <a href="../hello/glide.yaml"><code>hello/glide.yaml</code></a>, the whole file:</p>
+<pre>package: .
+import: []</pre>
+<p>and, from <a href="../.gitignore"><code>golang/.gitignore</code></a>:</p>
+<pre># glide.lock
+*.lock</pre>
+
+<h2>The two Go tools you already have</h2>
+<ul>
+  <li><strong><code>gofmt</code></strong> lays out Go source one standard way. <code>gofmt -l</code> lists files whose layout differs; <code>gofmt -d</code> shows the diff. It also “reformats doc comments to use a canonical formatting”.<sup class="cite"><a href="https://go.dev/doc/comment">[1]</a></sup></li>
+  <li><strong><code>go vet</code></strong> “runs the Go vet tool (cmd/vet) on the named packages and reports diagnostics”: likely bugs that compile fine.<sup class="cite"><a href="https://pkg.go.dev/cmd/go">[2]</a></sup> <code>go test</code> runs a subset of it anyway (lesson 0002).</li>
+</ul>
+
+<h2>pre-commit, and four things wrong with this config</h2>
+<p>pre-commit is “a framework for managing and maintaining multi-language pre-commit hooks”. Each <code>repo</code> is “the repository url to <code>git clone</code> from”, and <code>rev</code> is “the revision or tag to clone at”.<sup class="cite"><a href="https://pre-commit.com/">[3]</a></sup> It's a Python tool, so it lives in this course's venv.</p>
+<ol>
+  <li><strong><code>git://</code> no longer works on GitHub.</strong> Unencrypted <code>git://</code> “offers no integrity or authentication”, and GitHub permanently disabled it on 15 March 2022.<sup class="cite"><a href="https://blog.github.com/security/application-security/improving-git-protocol-security-github/">[4]</a></sup> The hook repo's own README now uses <code>https://</code>.<sup class="cite"><a href="https://github.com/Bahjat/pre-commit-golang">[5]</a></sup></li>
+  <li><strong><code>rev: master</code> is a moving target.</strong> pre-commit “assumes that the value of rev is an immutable ref (such as a tag or SHA)”; a branch is “not supported”.<sup class="cite"><a href="https://pre-commit.com/">[3]</a></sup> The repo has tags (<code>v1.0.6</code> is the latest).</li>
+  <li><strong><code>go-lint</code> runs <code>golint</code></strong>, which “is deprecated and frozen”; its repo was archived on 9 May 2021. It points you to Staticcheck and <code>go vet</code>.<sup class="cite"><a href="https://github.com/golang/lint">[6]</a></sup></li>
+  <li><strong>It's in the wrong place.</strong> The config lives in <code>golang/</code>, but this Git repository's root is the Dojo, so you have to pass <code>-c</code> (“path to alternate config file”).<sup class="cite"><a href="https://pre-commit.com/">[3]</a></sup> Worse, when your agent tried a fixed copy, the Go hooks ran from the repository root and failed with <code>go: cannot find main module</code>: there's no <code>go.mod</code> up there.</li>
+</ol>
+
+<h2>Glide: what modules replaced</h2>
+<p>Glide was a dependency manager from before modules. <code>glide.yaml</code> “names the current package” and “declares external dependencies”; Glide then generated <code>glide.lock</code> with every dependency pinned.<sup class="cite"><a href="https://github.com/Masterminds/glide">[7]</a></sup> Your file names the package <code>.</code> and declares nothing. Its README now says: “Glide is now mostly unmaintained”, and the Go community uses Go modules.<sup class="cite"><a href="https://github.com/Masterminds/glide">[7]</a></sup> Modules need no lock file: with minimal version selection, “the build list is not saved in a ‘lock’ file”, because “MVS is deterministic”.<sup class="cite"><a href="https://go.dev/ref/mod">[8]</a></sup> <code>go.mod</code> plus <code>go.sum</code> do the whole job.</p>
+
+<div class="note"><strong>Known issues, left alone.</strong> The pre-commit config can't run as written, for the four reasons above. <code>glide.yaml</code> does nothing and could go. The <code>.gitignore</code> comment says <code>glide.lock</code>, but the rule under it, <code>*.lock</code>, ignores <em>every</em> <code>.lock</code> file in this folder. All three are listed in <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>golang/hello/</code>:
+<pre>gofmt -l .
+gofmt -d hello.go
+go vet ./...</pre>
+<code>gofmt -l</code> lists both files. The diff is the doc comment: <code>//Package hello</code> becomes <code>// Package hello</code>. <code>go vet</code> prints nothing: no problems found.</li>
+  <li>From <code>golang/</code>, set up the venv once and check the config:
+<pre>python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pre-commit validate-config .pre-commit-config.yaml</pre>
+It passes, with a warning that <code>rev</code> “appears to be a mutable reference”. Valid YAML is not a working config.</li>
+  <li><strong>Break it on purpose</strong> (it's broken already). Predict what this does, then run it, and press Ctrl+C after 20 seconds:
+<pre>git ls-remote git://github.com/Bahjat/pre-commit-golang</pre>
+Here it just hangs: nothing answers on <code>git://</code>. Swap in <code>https://</code> and it lists the branches at once.</li>
+  <li><strong>Your turn:</strong> write a fixed config in the repo's <code>tmp/</code>, not over the original: <code>https://</code>, <code>rev: v1.0.6</code>, and only the <code>go-vet</code> and <code>go-unit-tests</code> hooks. Check it with <code>.venv/bin/pre-commit validate-config ../tmp/&lt;your-file&gt;.yaml</code>: no warning this time. Then ask yourself where <code>go.mod</code> would need to be for the hooks to work.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you format and vet Go before a commit, and you can look at an old repo's tooling files and say which still work.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="GitHub permanently disabled unencrypted git:// in March 2022, so the clone never connects.">
+    <legend>1. Why can't pre-commit fetch the hooks in this config?</legend>
+    <label><input type="radio" name="q1" value="a"> The hook repository was deleted from GitHub</label>
+    <label><input type="radio" name="q1" value="b"> GitHub switched off the old git:// protocol</label>
+    <label><input type="radio" name="q1" value="c"> pre-commit only installs hooks written in Python</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="pre-commit assumes rev is immutable: a tag or a commit SHA.">
+    <legend>2. What should <code>rev</code> be?</legend>
+    <label><input type="radio" name="q2" value="a"> A branch name, so hooks stay current</label>
+    <label><input type="radio" name="q2" value="b"> The word latest, resolved at each run</label>
+    <label><input type="radio" name="q2" value="c"> A tag or SHA that never moves</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Go modules replaced Glide: go.mod lists requirements and go.sum checks them. MVS needs no lock file.">
+    <legend>3. What now does the job <code>glide.yaml</code> was meant to do?</legend>
+    <label><input type="radio" name="q3" value="a"> go.mod and go.sum, from Go modules</label>
+    <label><input type="radio" name="q3" value="b"> glide.lock, which Glide generated on install</label>
+    <label><input type="radio" name="q3" value="c"> the pre-commit config, which fetches dependencies</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="gofmt -l lists files whose formatting differs from gofmt's. It says nothing about bugs.">
+    <legend>4. <code>gofmt -l .</code> lists <code>hello.go</code>. What does that tell you?</legend>
+    <label><input type="radio" name="q4" value="a"> The file contains a compile error somewhere</label>
+    <label><input type="radio" name="q4" value="b"> gofmt would change how the file looks</label>
+    <label><input type="radio" name="q4" value="c"> go vet found a likely bug there</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://pre-commit.com/">pre-commit.com</a>: read “Quick start” and “Adding pre-commit plugins to your project”, the part that defines <code>repo</code> and <code>rev</code>. Then <a href="https://go.dev/doc/comment">Go Doc Comments</a>, the “Packages” section, to see how <code>//Package hello …</code> should read.</p>
+<p>Keep the <a href="../reference/go-modules-and-testing.html">Go modules and testing cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what would a working pre-commit setup look like if <code>go.mod</code> stays in <code>golang/hello/</code>?”, “what does Staticcheck catch that <code>go vet</code> doesn't?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-a-test-that-passes-here.html">Previous: 0002 A test that passes on your machine</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home (next lesson to come)</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

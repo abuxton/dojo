@@ -1,0 +1,23 @@
+{
+  "title": "Ruby the Hard Way",
+  "subject": "Languages",
+  "summary": "Learn Ruby the Hard Way ex1–ex14, re-checked on Ruby 3.3: output, sums, strings, heredocs, input and a first library.",
+  "mission": "Write small Ruby command-line scripts from scratch: clear output, correct sums, formatted strings, and input from arguments and the keyboard.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Printing and comments", "file": "lessons/0001-printing-and-comments.html",
+     "summary": "puts, single vs double quotes, # and =begin", "code": ["ex1.rb", "ex2.rb"]},
+    {"id": "0002", "title": "Numbers and operators", "file": "lessons/0002-numbers-and-operators.html",
+     "summary": "Precedence, integer division, variables", "code": ["ex3.rb", "ex4.rb"]},
+    {"id": "0003", "title": "Strings that build themselves", "file": "lessons/0003-strings-that-build-themselves.html",
+     "summary": "#{}, +, * and % formatting; print vs puts", "code": ["ex6.rb", "ex7.rb", "ex8.rb"]},
+    {"id": "0004", "title": "Escapes and heredocs", "file": "lessons/0004-escapes-and-heredocs.html",
+     "summary": "Backslash escapes and the four heredoc openers", "code": ["ex9.rb", "ex10.rb"]},
+    {"id": "0005", "title": "Input from outside", "file": "lessons/0005-input-from-outside.html",
+     "summary": "ARGV, $0, gets vs STDIN.gets, chomp", "code": ["ex11.rb", "ex13.rb", "ex14.rb"]},
+    {"id": "0006", "title": "Reading a web page", "file": "lessons/0006-reading-a-web-page.html",
+     "summary": "require, URI.open, and why ex12 breaks on Ruby 3", "code": ["ex12.rb"]}
+  ],
+  "reference": [{"title": "Ruby basics", "file": "reference/ruby-basics.html"}]
+}

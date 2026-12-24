@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · TypeScript cheat sheet</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Reference</div>
+  <h1>TypeScript cheat sheet</h1>
+  <p class="lede">The six labs on one sheet, plus a glossary. Commands run from <code>typescript/</code>.</p>
+</header>
+
+<h2>Run and check</h2>
+<table>
+  <tr><th>Command</th><th>Checks types</th><th>Runs</th><th>Notes</th></tr>
+  <tr><td><code>npm ci</code></td><td>–</td><td>–</td><td>Install exactly what <code>package-lock.json</code> says; never rewrites it</td></tr>
+  <tr><td><code>npx ts-node file.ts</code></td><td>yes</td><td>yes</td><td>What the labs use; checks only the file and what it imports</td></tr>
+  <tr><td><code>npx tsc --noEmit -p .</code></td><td>yes</td><td>no</td><td>Every file in <code>tsconfig.json</code>, <code>tmp/</code> included</td></tr>
+  <tr><td><code>node file.ts</code></td><td>no</td><td>yes</td><td>Node 22.18+ strips types; type imports need <code>import type</code></td></tr>
+</table>
+<p>A file with no top-level <code>import</code>/<code>export</code> is a global script. Add <code>export {};</code> to a scratch copy so it doesn't clash with the lab. Sources: <a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html">The Basics</a>, <a href="https://nodejs.org/api/typescript.html">Node.js: TypeScript</a>, <a href="https://www.typescriptlang.org/docs/handbook/2/modules.html">Modules</a>.</p>
+
+<h2>Types (lab 02)</h2>
+<pre>const name: string = "Alice";         // annotation
+const city = "London";                // inferred: literal type "London"
+let town = "Leeds";                   // inferred: string
+const scores: number[] = [95, 87];    // array
+let id: string | number = "abc-123";  // union
+const input: unknown = getIt();       // must narrow before use
+if (typeof input === "string") { input.length; }</pre>
+<p><code>any</code> turns checking off. Prefer <code>unknown</code> and narrow it. <code>typeof</code> gives <code>"string"</code>, <code>"number"</code>, <code>"bigint"</code>, <code>"boolean"</code>, <code>"symbol"</code>, <code>"undefined"</code>, <code>"object"</code> or <code>"function"</code>. Sources: <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">Everyday Types</a>, <a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">Narrowing</a>.</p>
+
+<h2>Functions (lab 03)</h2>
+<pre>function greet(name: string): string { return `Hello, ${name}!`; }
+const add = (a: number, b: number): number =&gt; a + b;
+function f(title?: string) {}          // title: string | undefined
+function g(times: number = 3) {}       // times: number
+function log(msg: string): void {}     // returns nothing useful
+const run = (fn: (n: number) =&gt; number) =&gt; fn(1);   // function type
+function sumAll(...nums: number[]) {}  // rest parameter</pre>
+<p>Source: <a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">More on Functions</a>.</p>
+
+<h2>Loops and arrays (lab 04)</h2>
+<table>
+  <tr><th>Write</th><th>Gives you</th></tr>
+  <tr><td><code>for (let i = 0; i &lt; n; i++)</code></td><td>an index</td></tr>
+  <tr><td><code>for (const x of arr)</code></td><td>each value</td></tr>
+  <tr><td><code>for (const k in arr)</code></td><td>each key, as a string (<code>"0"</code>, <code>"1"</code>…)</td></tr>
+  <tr><td><code>arr.map(fn)</code></td><td>a new array of what <code>fn</code> returns</td></tr>
+  <tr><td><code>arr.filter(test)</code></td><td>a new array of items that pass</td></tr>
+  <tr><td><code>arr.reduce((acc, x) =&gt; …, start)</code></td><td>one value; <strong>always pass <code>start</code></strong> (empty array without it: <code>TypeError</code>)</td></tr>
+  <tr><td><code>[...a, ...b]</code></td><td>spread: expands into a new array</td></tr>
+</table>
+<p>Sources: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration">MDN loops</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">MDN reduce</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax">MDN spread</a>.</p>
+
+<h2>Object shapes (lab 05)</h2>
+<pre>interface User { id: number; name: string; role?: string; }
+interface AdminUser extends User { permissions: string[]; }
+type Point = { x: number; y: number };
+interface Config { readonly apiUrl: string; }   // checked, not enforced at runtime
+const role = user.role ?? "member";             // fallback only for null/undefined</pre>
+<p>Use <code>interface</code> until you need something only <code>type</code> can do; an interface can be re-opened, a type can't. Sources: <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">Object Types</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing">MDN <code>??</code></a>.</p>
+
+<h2>Express 5 server (lab 06)</h2>
+<pre>import express from "express";
+const app = express();
+app.get("/hello", (_req, res) =&gt; { res.json({ ok: true }); });
+app.get("/greet/:name", (req, res) =&gt; {
+  res.send(`&lt;h1&gt;Hi ${escapeHtml(req.params.name)}&lt;/h1&gt;`);   // escape input!
+});
+app.listen(3000, (error?: Error) =&gt; {
+  if (error) { console.error(error.message); process.exit(1); }
+  console.log("listening");
+});</pre>
+<p><code>res.send(string)</code> sends <code>text/html</code>; <code>res.json(x)</code> sends <code>JSON.stringify(x)</code>. Listen errors such as <code>EADDRINUSE</code> go to the callback. HTML-encode <code>&amp; &lt; &gt; " '</code> in anything a user sent. Sources: <a href="https://expressjs.com/en/5x/api/application/">Express Application</a>, <a href="https://expressjs.com/en/5x/api/response/">Response</a>, <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">OWASP XSS</a>.</p>
+
+<h2>Common errors</h2>
+<table>
+  <tr><th>Code</th><th>Means</th></tr>
+  <tr><td>TS2322</td><td>this value's type can't go in that variable</td></tr>
+  <tr><td>TS2345</td><td>this argument's type doesn't match the parameter</td></tr>
+  <tr><td>TS2554</td><td>wrong number of arguments</td></tr>
+  <tr><td>TS2339</td><td>no such property on this type (maybe narrow first)</td></tr>
+  <tr><td>TS18046</td><td>value is <code>unknown</code>: narrow it first</td></tr>
+  <tr><td>TS2741</td><td>a required property is missing</td></tr>
+  <tr><td>TS2353</td><td>object literal has a property the type doesn't list</td></tr>
+  <tr><td>TS2540</td><td>assigning to a <code>readonly</code> property</td></tr>
+  <tr><td>TS2451</td><td>same name declared twice in one scope (two global scripts)</td></tr>
+</table>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Type annotation</dt><dd><code>: Type</code> after a name. Read by the checker, erased before running.</dd>
+  <dt>Type checking (static)</dt><dd>Finding type mistakes before the program runs. Done by <code>tsc</code> and <code>ts-node</code>, not by <code>node</code>.</dd>
+  <dt>Type stripping</dt><dd>Node.js removing TypeScript syntax and running what's left, with no checking.</dd>
+  <dt>Erased types</dt><dd>Types don't exist at runtime; they can't change what the program does.</dd>
+  <dt>Inference</dt><dd>TypeScript working out a type from a value, such as an initialiser or a return.</dd>
+  <dt>Literal type</dt><dd>A type with one value, such as <code>"London"</code>. What a <code>const</code> string gets.</dd>
+  <dt>Union type</dt><dd><code>A | B</code>: a value that may be any one of the members.</dd>
+  <dt>Narrowing</dt><dd>Refining a type to a more specific one through a check (a type guard) or an assignment.</dd>
+  <dt>Type guard</dt><dd>A check, such as <code>typeof x === "string"</code>, that narrows a type.</dd>
+  <dt><code>any</code></dt><dd>Turns checking off for a value. Avoid.</dd>
+  <dt><code>unknown</code></dt><dd>Any value, but you can't use it until you narrow it.</dd>
+  <dt><code>void</code></dt><dd>The return type of a function that returns no useful value.</dd>
+  <dt>Function type</dt><dd><code>(n: number) =&gt; number</code>: the type of a function, for parameters and variables.</dd>
+  <dt>Optional parameter / property</dt><dd>Marked <code>?</code>; its type includes <code>undefined</code>.</dd>
+  <dt>Rest parameter / spread</dt><dd><code>...</code> in a parameter list collects arguments into an array; elsewhere it expands an array.</dd>
+  <dt>Interface</dt><dd>A named object shape. Can be extended and re-opened.</dd>
+  <dt>Type alias</dt><dd><code>type Name = …</code>: a name for any type. Can't be re-opened.</dd>
+  <dt>Structural typing</dt><dd>Two types with the same shape count as the same type.</dd>
+  <dt><code>readonly</code></dt><dd>A property the checker won't let you assign to. Not enforced at runtime.</dd>
+  <dt>Script vs module</dt><dd>A file with no top-level <code>import</code>/<code>export</code> is a script sharing the global scope; with one, it's a module with its own.</dd>
+  <dt>Route / handler</dt><dd>In Express, a path plus the function that answers requests to it.</dd>
+  <dt>XSS</dt><dd>Cross-site scripting: untrusted input put into a page so the browser runs it as code.</dd>
+</dl>
+</main>
+</body>
+</html>

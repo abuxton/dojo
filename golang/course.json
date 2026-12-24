@@ -1,0 +1,22 @@
+{
+  "title": "Go: modules, tests and tooling",
+  "subject": "Languages",
+  "summary": "The 2020 Go modules tutorial, re-read: go.mod and /v3 imports, go test, and the tooling around a commit.",
+  "mission": "Read, test and change real Go command-line tools, such as tfvar, without guessing at how modules, tests and tooling fit together.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "One module, two major versions", "file": "lessons/0001-one-module-two-major-versions.html",
+     "summary": "go.mod, go.sum, /v3 paths, renamed imports, minimal version selection",
+     "code": ["hello/hello.go", "hello/go.mod", "hello/go.sum"]},
+    {"id": "0002", "title": "A test that passes on your machine", "file": "lessons/0002-a-test-that-passes-here.html",
+     "summary": "_test.go, t.Errorf, go test modes, caching, a locale-dependent test",
+     "code": ["hello/hello_test.go"]},
+    {"id": "0003", "title": "Tools that guard a commit", "file": "lessons/0003-tools-that-guard-a-commit.html",
+     "summary": "gofmt, go vet, a broken pre-commit config, and Glide as a relic",
+     "code": [".pre-commit-config.yaml", "hello/glide.yaml", ".gitignore"]}
+  ],
+  "reference": [
+    {"title": "Go modules, testing and tooling", "file": "reference/go-modules-and-testing.html"}
+  ]
+}

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Run, inspect, tear down</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Project N.O.M.A.D. · Lesson 0003 · about 15 minutes</div>
+  <h1>Run, inspect, tear down</h1>
+  <p class="lede">Start the stack, read why a service is or isn't healthy, and stop it, choosing on purpose whether its data survives.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is the payoff, the Command Center in your browser. It's also the lesson where you learn what you're trusting when you run someone else's Compose file.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: where does <code>nomad-mysql</code>'s data live? Which wins, your shell or <code>.env</code>? Why must you pick the database passwords before the first start? Check against <a href="0001-read-the-compose-file.html">0001</a> and <a href="0002-env-files-and-secrets.html">0002</a>.</p>
+
+<div class="note"><strong>What you need, and what wasn't run.</strong> A running Docker Engine (or a desktop app that bundles one), internet on the first run to pull six images, and about 5 GB of free disk; upstream says the stack without AI “runs in under 1 GB” of memory.<sup class="cite"><a href="https://github.com/Crosstalk-Solutions/project-nomad">[1]</a></sup> The agent that wrote this lesson validated the file with <code>config</code> but did <em>not</em> start the stack or pull images, so the output below is what the docs say to expect, not what was seen. See <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from the “Useful commands” in <a href="../README.md"><code>README.md</code></a> and the start-up rules in <a href="../docker-compose.yml"><code>docker-compose.yml</code></a>:</p>
+<pre>  admin:
+    image: ghcr.io/crosstalk-solutions/project-nomad:latest
+    pull_policy: always
+    …
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3</pre>
+
+<h2>The idea</h2>
+<h3>Start-up order</h3>
+<p>Short <code>depends_on</code> only waits for a dependency to be <em>started</em>: Compose “does not wait for dependency services to be ‘healthy’”. The long form with <code>condition: service_healthy</code> waits until its <code>healthcheck</code> passes.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/workload-spec/">[2]</a></sup> So admin waits for <code>mysqladmin ping</code> and <code>redis-cli ping</code> to succeed. <code>restart: unless-stopped</code> keeps restarting a container, and “stops restarting when the service is stopped or removed”.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/services/">[3]</a></sup></p>
+
+<h3>Stop versus delete</h3>
+<table>
+  <tr><th>Command</th><th>Removes</th><th>Keeps</th></tr>
+  <tr><td><code>docker compose down</code></td><td>the project's containers and networks</td><td>named volumes: your data</td></tr>
+  <tr><td><code>docker compose down -v</code></td><td>also “named volumes declared in the ‘volumes’ section”</td><td>nothing. No undo.</td></tr>
+</table>
+<p>Source: <a href="https://docs.docker.com/reference/cli/docker/compose/down/">docker compose down</a>.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/down/">[4]</a></sup></p>
+
+<h3>What you're trusting</h3>
+<div class="warn"><strong>The Docker socket.</strong> <code>admin</code>, <code>dozzle</code> and <code>updater</code> mount <code>/var/run/docker.sock</code>. Whoever controls the daemon can give it “any instructions … giving them root access to the machine”, which is why “only trusted users should be allowed to control your Docker daemon”.<sup class="cite"><a href="https://docs.docker.com/engine/security/protect-access/">[5]</a></sup><sup class="cite"><a href="https://docs.docker.com/engine/security/">[6]</a></sup> Those three containers are, in effect, root on your machine. Upstream needs it (admin installs apps as containers; Dozzle reads their logs), and turns off Dozzle's actions and shell because “shell access + Docker socket = privilege escalation”.<sup class="cite"><a href="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/management_compose.yaml">[7]</a></sup> Combine that with no authentication on ports open to your whole network (lesson 0001) and you see why upstream says never to expose it to the internet.</div>
+<div class="warn"><strong><code>:latest</code> and <code>pull_policy: always</code>.</strong> Three images use <code>:latest</code>, and <code>always</code> means “Compose always pulls the image from the registry”.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[8]</a></sup> “Image tags are mutable”, so today's <code>up</code> and next month's may run different code; only a digest (<code>image@sha256:…</code>) guarantees “the same image version”.<sup class="cite"><a href="https://docs.docker.com/build/building/best-practices/">[9]</a></sup> Handy for getting fixes; bad for “it worked last week”.</div>
+
+<h2>Do it</h2>
+<p>From <code>project-nomad/</code>, with the <code>.env</code> from lesson 0002:</p>
+<ol class="steps">
+  <li>Validate, then start in the background (<code>-d</code>: “Run containers in the background”):<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/up/">[10]</a></sup>
+<pre>docker compose config --quiet
+docker compose up -d</pre>
+  The first run pulls the images, so it's slow.</li>
+  <li>Watch the state. <code>ps</code> “lists containers for a Compose project, with current status and exposed ports”.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/ps/">[11]</a></sup> Run it a few times while MySQL initialises:
+<pre>docker compose ps</pre></li>
+  <li>Read the logs, the last 50 lines per container, then follow admin live (Ctrl+C stops following, not the container):<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/logs/">[12]</a></sup>
+<pre>docker compose logs --tail 50 mysql
+docker compose logs -f admin</pre>
+  Then open <a href="http://localhost:8080">http://localhost:8080</a>. Dozzle, at <a href="http://localhost:9999">http://localhost:9999</a>, shows the same logs in a browser.</li>
+  <li><strong>Break it on purpose:</strong> stop the database with <code>docker compose stop mysql</code>, predict what admin's logs will say, then read them. Bring it back with <code>docker compose up -d</code>.</li>
+  <li>Stop everything, keeping data, and see the volumes outlive the containers:
+<pre>docker compose down
+docker volume ls | grep project-nomad</pre>
+  Four <code>project-nomad_…</code> volumes remain. <code>docker compose up -d</code> again and your settings are still there.</li>
+  <li><strong>Your turn:</strong> run a local-only version without the updater. Copy the file to <code>../tmp/project-nomad/local.yml</code>, put <code>127.0.0.1:</code> in front of both published ports, delete the <code>updater</code> service (the README says it's safe to remove), then
+<pre>docker compose -f ../tmp/project-nomad/local.yml \
+  --env-file .env up -d</pre>
+  It keeps <code>name: project-nomad</code>, so it reuses the same volumes. Prove it's local-only with <code>docker compose -f ../tmp/project-nomad/local.yml ps</code>: the ports column should start with <code>127.0.0.1</code>, not <code>0.0.0.0</code>.</li>
+</ol>
+
+<div class="note"><strong>Known issues in this setup</strong> (in <a href="../NOTES.md">NOTES.md</a>, not fixed). Compared with upstream's template, this copy drops the mount the updater needs to edit the compose file, so in-app updates probably don't work; stores data in a named volume where upstream expects a host path (and <code>NOMAD_STORAGE_PATH</code>), which may confuse apps installed from the Command Center; has no log rotation; and gives MySQL 3 health retries where upstream gives 10, so a slow first start can leave admin waiting. If admin never starts, check <code>docker compose ps</code>: if MySQL shows healthy by then, running <code>docker compose up -d</code> again is a reasonable next step.</div>
+
+<div class="win"><strong>Your win:</strong> you can bring N.O.M.A.D. up, tell from <code>ps</code> and the logs which service is the problem, and take it down knowing whether your data stays.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="down removes containers and networks; named volumes go only with -v.">
+    <legend>1. After <code>docker compose down</code>, where is your MySQL data?</legend>
+    <label><input type="radio" name="q1" value="a"> Gone, with the mysql container</label>
+    <label><input type="radio" name="q1" value="b"> Still in the nomad-mysql volume</label>
+    <label><input type="radio" name="q1" value="c"> Copied into the project folder</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="condition: service_healthy waits for the dependency's healthcheck to pass, not merely for it to start.">
+    <legend>2. Why does admin wait for MySQL to be healthy, not just started?</legend>
+    <label><input type="radio" name="q2" value="a"> Compose always waits for every healthcheck</label>
+    <label><input type="radio" name="q2" value="b"> MySQL opens no port until ready</label>
+    <label><input type="radio" name="q2" value="c"> Its depends_on entry uses condition: service_healthy</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Control of the Docker daemon amounts to root access on the host.">
+    <legend>3. What does mounting <code>/var/run/docker.sock</code> give a container?</legend>
+    <label><input type="radio" name="q3" value="a"> Root-level control of your whole machine</label>
+    <label><input type="radio" name="q3" value="b"> Read-only access to other containers' logs</label>
+    <label><input type="radio" name="q3" value="c"> A faster network path between services</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Tags are mutable and pull_policy: always fetches whatever the tag points to now.">
+    <legend>4. Why might next month's <code>up</code> run different code to today's?</legend>
+    <label><input type="radio" name="q4" value="a"> Named volumes upgrade themselves on restart</label>
+    <label><input type="radio" name="q4" value="b"> :latest moves; always pulls the newest</label>
+    <label><input type="radio" name="q4" value="c"> Compose rebuilds every image from source</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> the <a href="https://github.com/Crosstalk-Solutions/project-nomad">Project NOMAD README</a>, for what the Command Center can do now it's running, and its security section. For Compose, the <a href="https://docs.docker.com/reference/cli/docker/compose/down/"><code>down</code> reference</a> is one screen and worth knowing cold.</p>
+<p>Keep the <a href="../reference/compose-cheatsheet.html">Compose cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Paste the last 50 lines of a failing service's logs to your agent and ask “what is this service waiting for?”, or ask “how would I pin the admin image to a digest?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-env-files-and-secrets.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

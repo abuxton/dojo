@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Input from outside</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0005 · about 15 minutes</div>
+  <h1>Input from outside</h1>
+  <p class="lede">Take values from the command line with <code>ARGV</code> and from the keyboard with <code>STDIN.gets.chomp</code>, and know why bare <code>gets</code> can trip you up.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is where a script stops being a fixed printout and becomes a tool: it does something different depending on what you give it.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>What does <code>"\t"</code> print? Which heredoc opener lets you indent the text and the closing word? What does <code>7 / 2</code> give? (<a href="0004-escapes-and-heredocs.html">0004</a>, <a href="0002-numbers-and-operators.html">0002</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex11.rb"><code>ex11.rb</code></a>, <a href="../ex13.rb"><code>ex13.rb</code></a> and <a href="../ex14.rb"><code>ex14.rb</code></a>.</p>
+<pre>print "How old are you? "
+age = gets.chomp()</pre>
+<pre>first, second, third = ARGV
+puts "The script is called: #{$0}"
+...
+puts "a test : #{$1}"
+fourth = ARGV[4]</pre>
+<pre>user = ARGV.first
+...
+likes = STDIN.gets.chomp()</pre>
+<p>(“…” marks lines left out here; see the files for all of them.)</p>
+
+<h2>The idea</h2>
+<p><strong><code>ARGV</code></strong> is “an array of the given command-line arguments”, all strings. <strong><code>$0</code></strong> “contains the name of the script being executed”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/globals_rdoc.html">[1]</a></sup> <code>first, second, third = ARGV</code> is multiple assignment: if there are more values than names, “the extra values are ignored”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/assignment_rdoc.html">[2]</a></sup> If there are fewer, the spare names are <code>nil</code> (you'll see that below), and <code>#{nil}</code> prints as nothing.</p>
+<p><strong><code>gets</code></strong> reads one line, newline included. <code>chomp</code> then “removes the last one or two characters if they are "\r", "\n", or "\r\n"”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/String.html">[3]</a></sup> But bare <code>gets</code> (that is, <code>Kernel#gets</code>) reads “from the list of files in <code>ARGV</code> … or from standard input if no files are present on the command line”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/Kernel.html">[4]</a></sup> Give ex11 an argument and it tries to open it as a file. ex14 takes an argument <em>and</em> asks questions, so it uses <code>STDIN.gets</code>, which always reads the keyboard.</p>
+<div class="note"><strong>Two surprises in ex13.</strong> <code>$1</code> isn't the first argument: it's “the nth group of the match”, from the last regular-expression match.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/globals_rdoc.html">[1]</a></sup> There's been no match, so it's always empty. And arrays count from 0, so <code>fourth = ARGV[4]</code> is the <em>fifth</em> argument. <code>ruby -w</code> also warns that <code>one</code>, <code>two</code> and <code>three</code> are never used.</div>
+<div class="note"><strong>Small things in the files.</strong> ex11's first line is <code>#/usr/bin/ruby</code>, missing the <code>!</code>, so it's an ordinary comment rather than a shebang. ex14's URL comment starts <code>#ihttp</code>, and its “ what time is it?” has a stray leading space. Listed in <a href="../NOTES.md">NOTES.md</a>, not fixed.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ruby/</code>, run each, typing answers when asked:
+<pre>ruby ex11.rb
+ruby ex13.rb apple banana cherry date elderberry
+ruby ex14.rb YourName</pre>
+  In ex13, check which argument “a second test” prints.</li>
+  <li>Feed the answers in without typing, the way a test would:
+<pre>printf '35\n6ft\n180\n' | ruby ex11.rb
+printf 'yes\nLeeds\nPC\nnoon\n' | ruby ex14.rb Sam</pre></li>
+  <li><strong>Break it on purpose:</strong> predict, then run <code>ruby ex11.rb hello</code>. You'll get <code>No such file or directory @ rb_sysopen - hello</code>: bare <code>gets</code> took <code>hello</code> as a file name. Now run <code>ruby ex13.rb one two</code> and see the empty third variable.</li>
+  <li><strong>Your turn:</strong> in <code>../tmp/ruby/ex11.rb</code>, a copy of ex11, change each <code>gets</code> to <code>STDIN.gets</code> and run it with an argument again.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can write a script that takes its settings from the command line and its answers from the keyboard, without one getting in the way of the other.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="Kernel#gets reads from files named in ARGV first; only with no arguments does it read standard input.">
+    <legend>1. Why does <code>ruby ex11.rb hello</code> fail?</legend>
+    <label><input type="radio" name="q1" value="a"> ex11 refuses to accept any arguments</label>
+    <label><input type="radio" name="q1" value="b"> chomp cannot handle a word argument</label>
+    <label><input type="radio" name="q1" value="c"> gets reads a file named hello</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="$1 is the first group of the last regex match. ex13 never matches anything.">
+    <legend>2. In ex13, what is <code>$1</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> A regex match group, here nil</label>
+    <label><input type="radio" name="q2" value="b"> The first argument from the command-line</label>
+    <label><input type="radio" name="q2" value="c"> The exit status of the script</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Names with no value left over are set to nil.">
+    <legend>3. <code>a, b, c = ["x"]</code>: what is <code>c</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>"x"</code>, copied into every name</label>
+    <label><input type="radio" name="q3" value="b"> <code>nil</code>, nothing was left over</label>
+    <label><input type="radio" name="q3" value="c"> An error, counts must match</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="gets keeps the newline you typed; chomp removes it.">
+    <legend>4. What does <code>.chomp</code> do to <code>gets</code>'s result?</legend>
+    <label><input type="radio" name="q4" value="a"> Turns the text into a number</label>
+    <label><input type="radio" name="q4" value="b"> Removes every space from the line</label>
+    <label><input type="radio" name="q4" value="c"> Removes the newline from the end</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/globals_rdoc.html">Ruby 3.3 docs: Pre-defined global variables</a>. Read the entries for <code>ARGV</code>, <code>$0</code>, <code>$1</code> and <code>STDIN</code>.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how do I turn the age from <code>gets</code> into a number and check it's sensible?”, or “what's <code>ARGF</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0004-escapes-and-heredocs.html">Previous: 0004 Escapes and heredocs</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0006-reading-a-web-page.html">Next: 0006 Reading a web page</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
