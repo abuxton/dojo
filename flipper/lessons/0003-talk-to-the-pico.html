@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Talk to the Pico</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Flipper · Lesson 0003 · about 25 minutes</div>
+  <h1>Talk to the Pico, both ways</h1>
+  <p class="lede">A ping and its answer over serial, with both ends written from scratch: a Flipper app and a Pico <code>asyncio</code> task.</p>
+</header>
+
+<p><strong>Mission link:</strong> “an app that talks to the Pico over serial both ways, built from scratch”. In Day 13 the Pico's side was a big scroller. Here both ends fit on one screen each, so you can see the protocol whole.</p>
+<div class="note">This lesson uses both courses. Do <a href="../../Raspberry-pi/pico/lessons/0003-asyncio-several-jobs.html">Pico lesson 0003 (asyncio)</a> first.</div>
+
+<h2>Warm-up, from memory</h2>
+<p>Which contract does a dialog's button press come from, and what item does it pass? Why must <code>event_loop</code> be required first? (<a href="0002-three-event-sources.html">Lesson 0002</a>.)</p>
+
+<h2>A protocol is a promise</h2>
+<p>Serial is one wire each way, both ends at the same speed, with TX crossed to RX (as in Day 13). On top of that wire, you decide the rules. Ours:</p>
+<pre>Flipper → Pico   PING 3
+Pico → Flipper   PONG 3</pre>
+<p>One message per line, ending in <code>\n</code>. The number lets you tell a fresh answer from a stale one.</p>
+
+<h2>The Flipper end</h2>
+<pre>serial.setup("usart", 115200);     // pins 13 (TX), 14 (RX)
+serial.write("PING " + app.sent.toString() + "\n");
+let reply = serial.readln(1000);   // or undefined after 1 s</pre>
+<p><code>readln</code> returns the characters received, or <code>undefined</code> if nothing came before the timeout.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_serial.html">[1]</a></sup> Numbers aren't strings in mJS: <code>n.toString()</code> converts one.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_builtin.html">[2]</a></sup> <code>serial.end()</code> after the loop frees the port.</p>
+<div class="note"><code>readln</code> waits right inside the callback, so the app is frozen for up to a second. That's fine for a ping. It's the Flipper's version of <code>time.sleep</code> in a task, and worth noticing.</div>
+
+<h2>The Pico end</h2>
+<pre>reader = asyncio.StreamReader(uart)
+while True:
+    line = (await reader.readline()).strip()
+    if line.startswith(b"PING"):
+        uart.write(b"PONG" + line[4:] + b"\n")</pre>
+<p><code>await reader.readline()</code> waits for a whole line <em>without</em> blocking other tasks. That's the difference from Day 13's scroller, which checked <code>uart.any()</code> in its loop. Lines arrive as <code>bytes</code>, hence the <code>b"..."</code>.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Wire three jumpers, <strong>no power wire</strong>: Flipper 13 → Pico GP1 (pin 2), Flipper 14 → Pico GP0 (pin 1), Flipper 11 → Pico GND (pin 38). The Pico runs from its own USB.</li>
+  <li>From <code>flipper/</code>, start the Pico's half with the Pico course's venv:
+<pre>../Raspberry-pi/pico/.venv/bin/mpremote run exercises/0003_pico_pong.py</pre></li>
+  <li>Install <code>flipper/exercises/0003_ping.js</code> with qFlipper and run it. Press Ping: the Flipper shows <code>Pico: PONG 1</code>, the Pico's onboard LED blinks, and your terminal prints what it heard.</li>
+  <li><strong>Break it on purpose:</strong> stop the Pico script (Ctrl+C) and press Ping. Predict the screen first.</li>
+  <li><strong>Your turn:</strong> add a <code>TEMP</code> command. The Pico answers with the reading from its built-in temperature sensor (Let it Glow <a href="https://github.com/abuxton/pihut-advent/tree/main/let-it-glow/day01">Day 1</a>, <code>05_temperature.py</code>). Use the dialog's <code>left</code> button to send it.</li>
+</ol>
+
+<div class="warn">Never connect the Flipper's 5V (pin 1) while the Pico is on USB: that joins two power supplies (Day 13's rule).</div>
+
+<div class="win"><strong>Your win:</strong> a protocol you designed, with both ends written by you.</div>
+
+<h2>Check yourself</h2>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="readln returns undefined when nothing arrives before the timeout.">
+    <legend>1. The Pico is unplugged. What does <code>serial.readln(1000)</code> give?</legend>
+    <label><input type="radio" name="q1" value="a"> undefined, once the whole second has passed</label>
+    <label><input type="radio" name="q1" value="b"> an empty string, straight away at once</label>
+    <label><input type="radio" name="q1" value="c"> an error, which stops the whole script</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="TX sends and RX listens, so each end's TX goes to the other's RX.">
+    <legend>2. Why does Flipper pin 13 (TX) go to the Pico's GP1, its RX?</legend>
+    <label><input type="radio" name="q2" value="a"> GP1 is the Pico's only safe pin</label>
+    <label><input type="radio" name="q2" value="b"> The Flipper swaps the two pins internally</label>
+    <label><input type="radio" name="q2" value="c"> One end's TX is the other's ear</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="await readline() yields until a whole line arrives, so other tasks keep running.">
+    <legend>3. What does <code>await reader.readline()</code> give you over polling <code>uart.any()</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> A faster serial speed than 115200 baud</label>
+    <label><input type="radio" name="q3" value="b"> Other tasks keep running while it waits</label>
+    <label><input type="radio" name="q3" value="c"> It does away with the newline character</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.flipper.net/flipperzero/doxygen/js_serial.html">Flipper docs: Serial module</a>. On the Pico side, <a href="https://docs.micropython.org/en/latest/library/machine.UART.html">MicroPython: class UART</a>.</p>
+<p>The <a href="../reference/flipper-js-event-loop.html">cheat sheet</a> now has the serial calls.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how could the Pico send something to the Flipper without being asked?”, “what would a checksum add?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-three-event-sources.html">Previous: 0002</a>
+  <a href="../../hardware-lessons.html">All lessons</a>
+  <span>Next: more to come</span>
+</nav>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

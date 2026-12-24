@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware lessons · Pico and Flipper Zero</title>
+<link rel="stylesheet" href="Raspberry-pi/pico/assets/style.css">
+<style>
+  .path { counter-reset: step; list-style: none; padding: 0; }
+  .path li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 5.5rem 1fr; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+  .path li::before { content: counter(step); font: 600 0.85rem system-ui, sans-serif; color: var(--muted); }
+  .tag { font: 600 0.7rem/1 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.25rem 0.4rem; border-radius: 3px; text-align: center; }
+  .tag.pico { background: var(--accent-soft); color: var(--accent); }
+  .tag.flipper { background: var(--ok-soft); color: var(--ok); }
+  .path small { color: var(--muted); display: block; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Dojo · Hardware lessons</div>
+  <h1>Pico and Flipper Zero</h1>
+  <p class="lede">Two courses that pick up where Let it Glow stopped, both about code driven by events. Every lesson in both, in one place.</p>
+</header>
+
+<h2>The suggested path</h2>
+<p>The two courses take turns, so each lesson revisits an idea from the other: debouncing, pull-ups, waiting without blocking. Spaced and mixed practice sticks better than doing one course straight through.</p>
+<ol class="path">
+  <li><span class="tag pico">Pico</span><span><a href="Raspberry-pi/pico/lessons/0001-let-the-button-call-you.html">0001 · Let the button call you</a><small>Pin interrupts, handler rules, debouncing</small></span></li>
+  <li><span class="tag flipper">Flipper</span><span><a href="flipper/lessons/0001-state-without-closures.html">0001 · State without closures</a><small>Event-loop extras and the returned array, vs a shared object</small></span></li>
+  <li><span class="tag pico">Pico</span><span><a href="Raspberry-pi/pico/lessons/0002-timers-do-the-waiting.html">0002 · Timers do the waiting</a><small>Periodic and one-shot <code>machine.Timer</code>, a stair light</small></span></li>
+  <li><span class="tag flipper">Flipper</span><span><a href="flipper/lessons/0002-three-event-sources.html">0002 · Three event sources, one loop</a><small>Timer, GPIO interrupt, dialog and Back key in one app</small></span></li>
+  <li><span class="tag pico">Pico</span><span><a href="Raspberry-pi/pico/lessons/0003-asyncio-several-jobs.html">0003 · asyncio: several jobs, one loop</a><small>Tasks, <code>await</code>, <code>ThreadSafeFlag</code> from an interrupt</small></span></li>
+  <li><span class="tag flipper">Flipper</span><span><a href="flipper/lessons/0003-talk-to-the-pico.html">0003 · Talk to the Pico, both ways</a><small>A serial protocol, with the Flipper app and the Pico task both written from scratch</small></span></li>
+</ol>
+
+<h2>The courses</h2>
+<table>
+  <tr><th>Course</th><th>Mission</th><th>Setup</th></tr>
+  <tr>
+    <td><a href="Raspberry-pi/pico/README.md">Pico: deeper MicroPython</a></td>
+    <td>Build my own projects without a guide: interrupts, <code>asyncio</code>, modules.</td>
+    <td>A Python venv with <code>mpremote</code>, in <code>Raspberry-pi/pico/.venv</code></td>
+  </tr>
+  <tr>
+    <td><a href="flipper/README.md">Flipper: better JS apps</a></td>
+    <td>Write Flipper JS apps more ambitious than <code>say.js</code>, on a well-understood event loop.</td>
+    <td>qFlipper, and the Pico venv for lesson 0003</td>
+  </tr>
+</table>
+
+<h2>Reference sheets</h2>
+<ul>
+  <li><a href="Raspberry-pi/pico/reference/micropython-events.html">MicroPython events on the Pico</a>: interrupts, timers, <code>asyncio</code>, glossary</li>
+  <li><a href="flipper/reference/flipper-js-event-loop.html">Flipper JS event loop</a>: event loop, GPIO, dialog, serial, built-ins, glossary</li>
+</ul>
+
+<h2>Set up the venv, once</h2>
+<pre>cd Raspberry-pi/pico
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt</pre>
+
+<div class="ask"><strong>Ask your agent</strong> anything that's unclear, and tell it how a lesson went: it writes a learning record and pitches the next lesson from that.</div>
+
+<nav class="course">
+  <a href="https://github.com/abuxton/pihut-advent/tree/main/let-it-glow">Where it started: Let it Glow</a>
+  <span>Lessons are added as you go</span>
+</nav>
+</main>
+</body>
+</html>
