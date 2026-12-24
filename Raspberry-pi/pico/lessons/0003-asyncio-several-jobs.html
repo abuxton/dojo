@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · asyncio: several jobs, one loop</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Pico · Lesson 0003 · about 20 minutes</div>
+  <h1>asyncio: several jobs, one loop</h1>
+  <p class="lede">Lesson 0002's heartbeat and stair light again, written as tasks that read top to bottom like ordinary code.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is the tool for “strand animating while the keypad is read and the LCD updates”. Timers work, but each job gets cut into callbacks. With <code>asyncio</code>, each job is one straight function.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>How do you restart a one-shot timer's countdown? What's the argument a timer callback receives? (<a href="0002-timers-do-the-waiting.html">Lesson 0002</a>.)</p>
+
+<h2>Tasks take turns</h2>
+<p>An <code>async def</code> function is a <strong>coroutine</strong>. Wrapped in a <strong>task</strong>, it runs until it reaches an <code>await</code>, then steps aside so another task can run. Nothing runs at the same instant: the tasks take turns, very quickly. That's why <code>time.sleep()</code> is now banned. It never steps aside, so it freezes every task. Use <code>await asyncio.sleep_ms()</code> instead.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/asyncio.html">[1]</a></sup></p>
+<pre>async def heartbeat():
+    while True:
+        onboard.toggle()
+        await asyncio.sleep_ms(500)
+
+asyncio.create_task(heartbeat())   # start a task alongside
+asyncio.run(main())                # start the loop, run until main() ends</pre>
+
+<h2>The bridge from an interrupt</h2>
+<p>The button still uses <code>Pin.irq</code>: <code>asyncio</code> doesn't watch pins. But a handler must not create or cancel tasks. The docs give a bridge for exactly this, <code>asyncio.ThreadSafeFlag</code>: the handler calls <code>set()</code>, and one task does <code>await flag.wait()</code>.<sup class="cite"><a href="https://docs.micropython.org/en/latest/reference/isr_rules.html">[2]</a></sup> The flag is cleared automatically when <code>wait()</code> returns, and only one task may wait on it at a time.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/asyncio.html">[1]</a></sup></p>
+<pre>press = asyncio.ThreadSafeFlag()
+
+def on_press(pin):
+    press.set()                    # all the handler does
+
+async def stair_light():
+    while True:
+        await press.wait()
+        redled.value(1)
+        await asyncio.sleep_ms(LIGHT_MS)
+        redled.value(0)
+        press.clear()</pre>
+<p>Notice what happened to debouncing: the flag can only be set or not, so ten bounces count as one, and <code>clear()</code> throws away anything that came in while the light was on.</p>
+
+<div class="note">One loose end: <code>asyncio.new_event_loop()</code> in the <code>finally</code>. MicroPython has only one event loop, and this resets it, so tasks from a stopped run don't linger into the next one.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/asyncio.html">[1]</a></sup></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Same circuit. From <code>Raspberry-pi/pico</code>:
+<pre>.venv/bin/mpremote run exercises/0003_asyncio.py</pre></li>
+  <li>It should look the same as lesson 0002, except for one difference. Find it: press twice, a second apart, and compare with 0002.</li>
+  <li><strong>Break it on purpose:</strong> in <code>heartbeat()</code>, swap <code>await asyncio.sleep_ms(500)</code> for <code>time.sleep_ms(500)</code> (add <code>import time</code>). Predict what the button does now, then try it.</li>
+  <li><strong>Your turn:</strong> add a third task that prints <code>"still here"</code> every five seconds, without touching the other two.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> three jobs in three plain functions, and adding one doesn't disturb the others.</div>
+
+<h2>Check yourself</h2>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="time.sleep never yields, so no other task can run until it returns.">
+    <legend>1. Inside a task, why is <code>time.sleep_ms(500)</code> a problem?</legend>
+    <label><input type="radio" name="q1" value="a"> It raises an error inside a coroutine</label>
+    <label><input type="radio" name="q1" value="b"> It sleeps for longer than you asked</label>
+    <label><input type="radio" name="q1" value="c"> It never steps aside for other tasks</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Handlers must not create or cancel tasks. They set a ThreadSafeFlag instead.">
+    <legend>2. The button handler wants to start some <code>asyncio</code> work. It should…</legend>
+    <label><input type="radio" name="q2" value="a"> set a flag that a task awaits</label>
+    <label><input type="radio" name="q2" value="b"> call create_task with the work to run</label>
+    <label><input type="radio" name="q2" value="c"> call asyncio.run on a brand new coroutine</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="wait() returns at once if the flag is set, and clears it as it returns.">
+    <legend>3. The flag is set while no task is waiting. Later a task calls <code>await press.wait()</code>. It…</legend>
+    <label><input type="radio" name="q3" value="a"> waits for the next set() call instead</label>
+    <label><input type="radio" name="q3" value="b"> returns at once and clears the flag</label>
+    <label><input type="radio" name="q3" value="c"> raises an error, because nobody was waiting</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.micropython.org/en/latest/library/asyncio.html">MicroPython: asyncio</a>, especially <code>create_task</code>, <code>sleep_ms</code> and <code>ThreadSafeFlag</code>.</p>
+<p>The <a href="../reference/micropython-events.html">events cheat sheet</a> now has an <code>asyncio</code> section.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between <code>Event</code> and <code>ThreadSafeFlag</code>?”, “how would the keypad fit in as a task?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-timers-do-the-waiting.html">Previous: 0002</a>
+  <a href="../../../hardware-lessons.html">All lessons</a>
+  <span>Next: modules on the Pico (coming)</span>
+</nav>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

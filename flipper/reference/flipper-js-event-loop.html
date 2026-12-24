@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Flipper JS event loop</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Flipper · Reference</div>
+  <h1>Flipper JS event loop</h1>
+  <p class="lede">The shape of every app on one sheet. It grows with each lesson.</p>
+</header>
+
+<h2>Skeleton</h2>
+<pre>checkSdkCompatibility(1, 0);
+let eventLoop = require("event_loop");     // first: gpio and gui depend on it
+let gui = require("gui");                  // optional
+let gpio = require("gpio");                // optional
+
+eventLoop.subscribe(contract, function (sub, item, a, b) {
+    ...
+    return [a, b];                         // new extras, same length and order
+}, a, b);
+
+eventLoop.run();                           // blocks until eventLoop.stop()</pre>
+
+<h2>Event loop API</h2>
+<table>
+  <tr><th>Call</th><th>Does</th></tr>
+  <tr><td><code>subscribe(contract, cb, ...extras)</code></td><td>Calls <code>cb(sub, item, ...extras)</code> on each event. Returns a subscription manager.</td></tr>
+  <tr><td><code>sub.cancel()</code></td><td>Stops that subscription.</td></tr>
+  <tr><td><code>run()</code> / <code>stop()</code></td><td>Starts the loop / ends it.</td></tr>
+  <tr><td><code>timer("periodic" | "oneshot", ms)</code></td><td>A timer contract. Its item is <code>undefined</code>.</td></tr>
+  <tr><td><code>queue(length)</code></td><td>A queue: <code>q.send(msg)</code> in, subscribe to <code>q.input</code> out.</td></tr>
+</table>
+<p>Each event source may have only one callback. Source: <a href="https://developer.flipper.net/flipperzero/doxygen/js_event_loop.html">Event loop module</a>.</p>
+
+<h2>Event sources you'll meet</h2>
+<table>
+  <tr><th>Contract</th><th>From</th><th>Item</th></tr>
+  <tr><td><code>eventLoop.timer(...)</code></td><td>event_loop</td><td><code>undefined</code></td></tr>
+  <tr><td><code>pin.interrupt()</code></td><td>gpio, after <code>init({ direction: "in", inMode: "interrupt", edge: "rising" })</code></td><td>none</td></tr>
+  <tr><td><code>gui.viewDispatcher.navigation</code></td><td>gui</td><td>the Back key</td></tr>
+  <tr><td><code>submenu.chosen</code>, <code>textInput.input</code>, <code>dialog.input</code></td><td>gui views (as in <code>say.js</code>)</td><td>the index chosen, the text typed, the button pressed</td></tr>
+</table>
+<p>Sources: <a href="https://developer.flipper.net/flipperzero/doxygen/js_gpio.html">GPIO</a>, <a href="https://developer.flipper.net/flipperzero/doxygen/js_gui.html">GUI</a>. Check each view's own page for its event names.</p>
+
+<h2>GPIO</h2>
+<pre>let pin = gpio.get(7);                     // header number, or "pc3"
+pin.init({ direction: "out", outMode: "push_pull" });
+pin.init({ direction: "in", inMode: "interrupt", edge: "falling", pull: "up" });
+pin.write(true);  pin.read();  pin.readAnalog();   // mV
+eventLoop.subscribe(pin.interrupt(), cb, ...)</pre>
+<table>
+  <tr><th>Option</th><th>Values</th></tr>
+  <tr><td><code>direction</code></td><td><code>"in"</code>, <code>"out"</code></td></tr>
+  <tr><td><code>outMode</code> (out)</td><td><code>"push_pull"</code>, <code>"open_drain"</code></td></tr>
+  <tr><td><code>inMode</code> (in)</td><td><code>"plain_digital"</code>, <code>"analog"</code>, <code>"interrupt"</code>, <code>"event"</code></td></tr>
+  <tr><td><code>edge</code></td><td><code>"rising"</code>, <code>"falling"</code>, <code>"both"</code></td></tr>
+  <tr><td><code>pull</code></td><td><code>"up"</code>, <code>"down"</code>, or leave out</td></tr>
+</table>
+<p>Header: pin 1 is 5V (off until GPIO &gt; 5V on GPIO), pin 9 is 3V3, pin 7 is PC3, pins 13/14 are the USART used by <code>say.js</code>, pin 11 is GND (as used in Day 13). I/O is 3.3 V. Source: <a href="https://docs.flipper.net/gpio-and-modules">GPIO and modules</a>.</p>
+
+<h2>Dialog view</h2>
+<pre>let dialogView = require("gui/dialog");
+let view = dialogView.makeWith({ header: "Title", text: "Body", left: "No", center: "OK", right: "Yes" });
+view.set("text", "New body");
+eventLoop.subscribe(view.input, function (_sub, which, app) { ... }, app);   // which: "left" | "center" | "right"
+gui.viewDispatcher.switchTo(view);</pre>
+<p>Leave a button label out to hide it. Source: <a href="https://developer.flipper.net/flipperzero/doxygen/js_gui__dialog.html">Dialog</a>.</p>
+
+<h2>Serial</h2>
+<table>
+  <tr><th>Call</th><th>Does</th></tr>
+  <tr><td><code>serial.setup("usart", 115200)</code></td><td>Opens the port. Call first. <code>"lpuart"</code> is the other one.</td></tr>
+  <tr><td><code>serial.write("text\n")</code></td><td>Sends a string, a byte, an array of bytes or an ArrayBuffer.</td></tr>
+  <tr><td><code>serial.readln(ms)</code></td><td>A line, or <code>undefined</code> on timeout. Blocks while waiting.</td></tr>
+  <tr><td><code>serial.expect("SAID", ms)</code></td><td>Index of the pattern matched, or <code>undefined</code>.</td></tr>
+  <tr><td><code>serial.readAny(ms)</code></td><td>Whatever's waiting: use it to throw away stale bytes.</td></tr>
+  <tr><td><code>serial.end()</code></td><td>Frees the port.</td></tr>
+</table>
+<p>Source: <a href="https://developer.flipper.net/flipperzero/doxygen/js_serial.html">Serial</a>.</p>
+
+<h2>Built-ins worth knowing</h2>
+<p><code>print(...)</code> (screen console), <code>console.log(...)</code> (serial console only), <code>delay(ms)</code>, <code>n.toString()</code>, <code>parseInt(s)</code>, <code>chr(65)</code>, <code>die("msg")</code>, <code>checkSdkCompatibility(1, 0)</code>. Only <code>===</code> and <code>!==</code>: there's no <code>==</code>. Sources: <a href="https://developer.flipper.net/flipperzero/doxygen/js_builtin.html">Built-ins</a>, <a href="https://github.com/cesanta/mjs">mJS</a>.</p>
+
+<h2>State: two patterns</h2>
+<table>
+  <tr><th>Returned array</th><th>Shared object</th></tr>
+  <tr><td>State owned by one callback. Return <code>[...]</code> with the same length as the extras. Anything else is ignored and the extras stay as they were.</td><td>State shared by many callbacks. Pass one object as an extra and change its fields. No return needed.</td></tr>
+</table>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>mJS</dt><dd>The small JavaScript engine the Flipper runs. A subset of the language.</dd>
+  <dt>Closure</dt><dd>A function that uses variables from the scope around it. mJS doesn't support them.</dd>
+  <dt>Event loop</dt><dd>The loop that waits for events and calls the callback subscribed to each.</dd>
+  <dt>Contract</dt><dd>An event source you can subscribe to: a timer, a pin interrupt, a view event.</dd>
+  <dt>Callback</dt><dd>The function the event loop calls when its contract fires.</dd>
+  <dt>Extras</dt><dd>The arguments after the callback in <code>subscribe()</code>, passed to it on every call.</dd>
+  <dt>Pull-up</dt><dd>An internal resistor that holds an input high until something pulls it to GND.</dd>
+  <dt>USART / UART</dt><dd>A serial port: one wire each way, both ends at the same speed, TX to RX.</dd>
+  <dt>Protocol</dt><dd>The agreed messages on a wire: here, one line each, <code>PING n</code> and <code>PONG n</code>.</dd>
+  <dt>Subscription manager</dt><dd>The first argument to each callback, and what <code>subscribe()</code> returns. It has <code>cancel()</code>.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-state-without-closures.html">0001 State</a> <a href="../lessons/0002-three-event-sources.html">0002 Three sources</a> <a href="../lessons/0003-talk-to-the-pico.html">0003 Serial</a> <a href="../../hardware-lessons.html">All lessons</a></nav>
+</main>
+</body>
+</html>

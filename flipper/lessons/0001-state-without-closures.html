@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · State without closures</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Flipper · Lesson 0001 · about 15 minutes</div>
+  <h1>State without closures</h1>
+  <p class="lede">The event loop's own way to remember things between callbacks, and when to use it instead of the <code>app</code> object.</p>
+</header>
+
+<p><strong>Mission link:</strong> every Flipper JS app is a set of callbacks the event loop calls. How those callbacks share state decides how the whole app is shaped. In <code>say.js</code> you solved it with one big <code>app</code> object. The docs offer a second tool.</p>
+
+<h2>Why there's a problem at all</h2>
+<p>The Flipper runs JavaScript on mJS, a tiny engine that needs about 2 KB of RAM.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_about_js_engine.html">[1]</a></sup> The docs say it “does not support closures (anonymous functions that access values outside of their arguments)”.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_event_loop.html">[2]</a></sup> So a callback can't just reach out and change a <code>let count</code> declared above it, as it would in a browser.</p>
+
+<h2>Extra arguments in, a returned array out</h2>
+<pre>eventLoop.subscribe(contract, callback, extra1, extra2, ...)</pre>
+<p>The callback is called with the subscription manager, then the event item (<code>undefined</code> for timers), then your extras, in order. And the key part: it “may return an array of the same length as the count of the extra arguments to modify them for the next time”. Any other return value is thrown away.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_event_loop.html">[2]</a></sup></p>
+<pre>eventLoop.subscribe(ticker, function (_sub, _item, count, eventLoop) {
+    count = count + 1;
+    ...
+    return [count, eventLoop];   // the extras next time
+}, 0, eventLoop);                // the extras, first time</pre>
+<p>(The exercise passes <code>notify</code> as well, so it has three extras.)</p>
+<p>The callback gets its own state in, and hands back what it should get next time. Nothing outside it changes.</p>
+
+<h2>So which one?</h2>
+<table>
+  <tr><th></th><th>Returned array</th><th>Shared <code>app</code> object</th></tr>
+  <tr><td>Best for</td><td>state that belongs to <em>one</em> callback (a counter, a step number)</td><td>state that <em>several</em> callbacks read and change (your message rows)</td></tr>
+  <tr><td>Watch out for</td><td>the array must match the extras: same count, same order</td><td>any callback can change anything, so bugs travel</td></tr>
+</table>
+<p>That's an opinion, not a rule from the docs. <code>say.js</code> was right to use an object: its menu, keyboard and send callbacks all share the two rows.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>In qFlipper, drag <code>flipper/exercises/0001_ticker.js</code> into <code>SD Card/apps/Scripts/</code>.</li>
+  <li>On the Flipper: Apps &gt; Scripts &gt; <code>0001_ticker</code>. The LED blinks green once a second, and the script stops itself after ten ticks.</li>
+  <li><strong>Break it on purpose:</strong> change the return line to <code>return [count];</code> and run it again. Write down what happens before you check. Then put it back.</li>
+  <li><strong>Your turn:</strong> add a fourth extra, <code>limit</code>, starting at 10, and use it in place of the <code>10</code> in the <code>if</code>. Remember both ends.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a callback that remembers its own state with no closure and no global object.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Timers produce no data, so the item is undefined.">
+    <legend>1. For a timer subscription, what is the callback's second argument?</legend>
+    <label><input type="radio" name="q1" value="a"> The milliseconds since the loop started</label>
+    <label><input type="radio" name="q1" value="b"> Undefined, because timers produce no data</label>
+    <label><input type="radio" name="q1" value="c"> The first extra argument you supplied</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Values that aren't a matching array are discarded, so the extras stay as they were.">
+    <legend>2. A callback with three extras returns nothing. Next time, its extras are…</legend>
+    <label><input type="radio" name="q2" value="a"> all undefined, so the script crashes immediately</label>
+    <label><input type="radio" name="q2" value="b"> reset to zero by the event loop</label>
+    <label><input type="radio" name="q2" value="c"> unchanged, still the same values as before</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Several callbacks need the same rows, so one shared object is simpler.">
+    <legend>3. In <code>say.js</code>, why is the <code>app</code> object a good fit?</legend>
+    <label><input type="radio" name="q3" value="a"> Many callbacks share the same message rows</label>
+    <label><input type="radio" name="q3" value="b"> Returned arrays don't work with GUI views</label>
+    <label><input type="radio" name="q3" value="c"> Objects use less memory than extra arguments</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.flipper.net/flipperzero/doxygen/js_event_loop.html">Flipper docs: Event loop module</a>. It's short. Read the whole of it, and especially the counter example.</p>
+<p>Keep the <a href="../reference/flipper-js-event-loop.html">event loop cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's a closure, exactly?”, “what does the subscription manager's <code>cancel()</code> do?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../../hardware-lessons.html">All lessons</a>
+  <a href="0002-three-event-sources.html">Next: 0002 Three event sources</a>
+</nav>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

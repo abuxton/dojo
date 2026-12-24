@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Three event sources</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Flipper · Lesson 0002 · about 20 minutes</div>
+  <h1>Three event sources, one loop</h1>
+  <p class="lede">A timer, a button on the GPIO header and the Back key, all feeding one screen.</p>
+</header>
+
+<p><strong>Mission link:</strong> “an app that reacts to several event sources at once”. This is that app, kept small enough to read in one go.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>What does a callback get as its second argument for a timer? If it returns an array, what must be true of it? (<a href="0001-state-without-closures.html">Lesson 0001</a>.)</p>
+
+<h2>Everything is a contract</h2>
+<p>The event loop doesn't care where an event comes from. Anything you can subscribe to is a <strong>contract</strong>, and each one gets its own callback:<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_event_loop.html">[1]</a></sup></p>
+<table>
+  <tr><th>Source</th><th>Contract</th><th>Item passed</th></tr>
+  <tr><td>Timer</td><td><code>eventLoop.timer("periodic", 1000)</code></td><td><code>undefined</code></td></tr>
+  <tr><td>GPIO pin</td><td><code>button.interrupt()</code></td><td>no data<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_gpio.html">[2]</a></sup></td></tr>
+  <tr><td>Dialog buttons</td><td><code>view.input</code></td><td><code>"left"</code>, <code>"center"</code> or <code>"right"</code><sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_gui__dialog.html">[3]</a></sup></td></tr>
+  <tr><td>Back key</td><td><code>gui.viewDispatcher.navigation</code></td><td>(not used)</td></tr>
+</table>
+<p>Three callbacks show the same two numbers, so this app uses a shared <code>app</code> object: the choice you weighed in lesson 0001.</p>
+
+<h2>A pin that interrupts</h2>
+<pre>let button = gpio.get(7);    // header pin 7, PC3
+button.init({ direction: "in", inMode: "interrupt", edge: "falling", pull: "up" });
+eventLoop.subscribe(button.interrupt(), callback, app);</pre>
+<p>The internal pull-up holds the pin high, and the button joins it to GND, so a press is a <em>falling</em> edge. The same idea as <code>Pin.PULL_UP</code> and <code>Pin.IRQ_FALLING</code> on the Pico. Order matters: <code>gpio</code> and <code>gui</code> both depend on <code>event_loop</code>, so require it first.<sup class="cite"><a href="https://developer.flipper.net/flipperzero/doxygen/js_gpio.html">[2]</a></sup></p>
+<div class="warn">The header pins are 3.3 V. Wire the button to pin 7 and GND only: no wire to pin 1 (5V) or pin 9 (3V3).<sup class="cite"><a href="https://docs.flipper.net/gpio-and-modules">[4]</a></sup></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Put a Let it Glow tactile button on a breadboard. One jumper from its leg to Flipper pin 7, one from the other leg to pin 11 (GND, the one Day 13 used).</li>
+  <li>Install <code>flipper/exercises/0002_three_sources.js</code> with qFlipper, then Apps &gt; Scripts &gt; <code>0002_three_sources</code>.</li>
+  <li>Watch the seconds count. Press the breadboard button: presses count. Press the Flipper's OK (“Zero”): both reset. Back leaves.</li>
+  <li><strong>Look closely:</strong> press the breadboard button ten times, carefully. Does the count go up by exactly ten? If not, why not? You've met this before, on the Pico in <a href="../../Raspberry-pi/pico/lessons/0001-let-the-button-call-you.html">Pico lesson 0001</a>.</li>
+  <li><strong>Your turn:</strong> add a fourth source: a <code>"oneshot"</code> timer that changes the dialog's header to <code>"Ten seconds!"</code> after ten seconds.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> an app built entirely from events, and the recipe for adding another.</div>
+
+<h2>Check yourself</h2>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="gpio depends on event_loop, so event_loop must be required first.">
+    <legend>1. Why is <code>require("event_loop")</code> the first line?</legend>
+    <label><input type="radio" name="q1" value="a"> mJS always loads modules in alphabetical order</label>
+    <label><input type="radio" name="q1" value="b"> The gpio and gui modules need it</label>
+    <label><input type="radio" name="q1" value="c"> Only the first module can use timers</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="With a pull-up, the pin rests high and a press pulls it low: a falling edge.">
+    <legend>2. With <code>pull: "up"</code> and the button to GND, a press is…</legend>
+    <label><input type="radio" name="q2" value="a"> a rising edge, the pin goes high</label>
+    <label><input type="radio" name="q2" value="b"> no edge, because the pin stays put</label>
+    <label><input type="radio" name="q2" value="c"> a falling edge, the pin goes low</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The contacts bounce, and the interrupt sees every edge.">
+    <legend>3. Ten careful presses count as twelve. The likely cause is…</legend>
+    <label><input type="radio" name="q3" value="a"> contact bounce making some extra falling edges</label>
+    <label><input type="radio" name="q3" value="b"> the timer callback adding to the presses</label>
+    <label><input type="radio" name="q3" value="c"> the dialog redrawing the count too often</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.flipper.net/flipperzero/doxygen/js_gpio.html">Flipper docs: GPIO module</a>, then the <a href="https://developer.flipper.net/flipperzero/doxygen/js_gui__dialog.html">dialog view</a> page.</p>
+<p>The <a href="../reference/flipper-js-event-loop.html">event loop cheat sheet</a> has the pin modes.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how could I debounce without a millisecond clock?”, “what's <code>inMode: "event"</code> for?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-state-without-closures.html">Previous: 0001</a>
+  <a href="../../hardware-lessons.html">All lessons</a>
+  <a href="0003-talk-to-the-pico.html">Next: 0003 Talk to the Pico</a>
+</nav>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

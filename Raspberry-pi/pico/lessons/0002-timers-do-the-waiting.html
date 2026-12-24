@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Timers do the waiting</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Pico · Lesson 0002 · about 15 minutes</div>
+  <h1>Timers do the waiting</h1>
+  <p class="lede">Replace <code>time.sleep</code> with <code>machine.Timer</code>, so “every 500 ms” and “in 3 seconds” stop blocking everything else.</p>
+</header>
+
+<p><strong>Mission link:</strong> a strand animating while the keypad is read needs code that waits without stopping. In <a href="0001-let-the-button-call-you.html">lesson 0001</a> the button called you. Now the clock does too.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Before reading on, answer these in your head: what does a pin's handler receive? Why must a handler be short? Why did the IRQ toggle need debouncing? Check against <a href="0001-let-the-button-call-you.html">lesson 0001</a> if you're unsure.</p>
+
+<h2>Two kinds of timer</h2>
+<pre>from machine import Timer
+Timer(period=500, mode=Timer.PERIODIC, callback=lambda t: led.toggle())   # every 500 ms
+Timer(period=3000, mode=Timer.ONE_SHOT, callback=lights_off)             # once, in 3 s</pre>
+<ul>
+  <li>The callback takes one argument, the Timer that fired.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/machine.Timer.html">[1]</a></sup> That's why the lambda has a <code>t</code> it never uses.</li>
+  <li>On the Pico there's no timer number to pick: they're virtual, and you can have as many as memory allows.<sup class="cite"><a href="https://docs.micropython.org/en/latest/rp2/quickref.html">[2]</a></sup></li>
+  <li>On the Pico, timer callbacks are soft interrupts by default, the same as pin handlers.<sup class="cite"><a href="https://docs.micropython.org/en/latest/rp2/quickref.html">[2]</a></sup> The same three rules apply.</li>
+  <li><code>init()</code> on an existing timer starts it again from the beginning. <code>deinit()</code> stops it.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/machine.Timer.html">[1]</a></sup></li>
+</ul>
+
+<h2>The stair light</h2>
+<p>A stair light comes on when you press, and goes off by itself a set time later. Press again while it's on, and the countdown starts again. That's one one-shot timer, armed again by every press:</p>
+<pre>def pressed(pin):
+    ...
+    redled.value(1)
+    offtimer.init(period=LIGHT_MS, mode=Timer.ONE_SHOT, callback=lights_off)</pre>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Same Day 3 circuit as lesson 0001. From <code>Raspberry-pi/pico</code>:
+<pre>.venv/bin/mpremote run exercises/0002_timers.py</pre></li>
+  <li>The onboard LED beats twice a second. Press the button: the red LED lights for three seconds. Press it again before it goes out, and see the three seconds start again.</li>
+  <li>Look at the main loop: <code>time.sleep(1)</code>, and nothing else. Every light you see is driven by a timer or an interrupt.</li>
+  <li><strong>Your turn:</strong> make the heartbeat a real heartbeat: a short blink, then a long gap. Hint: two one-shot timers that arm each other, or one periodic timer and a counter.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> two things that each wait in their own time, and neither blocks the other.</div>
+
+<h2>Check yourself</h2>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="init() starts the countdown again from the beginning.">
+    <legend>1. A one-shot timer has 1 s left. You call its <code>init()</code> with <code>period=3000</code>. It fires in…</legend>
+    <label><input type="radio" name="q1" value="a"> one second, the old countdown carries on</label>
+    <label><input type="radio" name="q1" value="b"> three seconds, the countdown starts over again</label>
+    <label><input type="radio" name="q1" value="c"> four seconds, the two periods add up</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Timer callbacks get the Timer object, as pin handlers get the Pin.">
+    <legend>2. Why does <code>lambda t: onboard.toggle()</code> have a <code>t</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> It holds the time the timer fired</label>
+    <label><input type="radio" name="q2" value="b"> Lambdas always need one argument in MicroPython</label>
+    <label><input type="radio" name="q2" value="c"> The callback is handed the Timer object</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="On the Pico, timer callbacks are soft by default, just like pin handlers.">
+    <legend>3. What do pin handlers and Pico timer callbacks have in common?</legend>
+    <label><input type="radio" name="q3" value="a"> Both run as soft interrupts by default</label>
+    <label><input type="radio" name="q3" value="b"> Both need a hardware number to create</label>
+    <label><input type="radio" name="q3" value="c"> Both stop when the main loop idles</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.micropython.org/en/latest/library/machine.Timer.html">MicroPython: class Timer</a>. It's one screen long. Then the “Timers” section of the <a href="https://docs.micropython.org/en/latest/rp2/quickref.html">RP2 quick reference</a>.</p>
+<p>The <a href="../reference/micropython-events.html">events cheat sheet</a> has both timer forms.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what happens if a timer callback raises an error?”, “how would I fade with a timer instead of a loop?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-let-the-button-call-you.html">Previous: 0001</a>
+  <a href="../../../hardware-lessons.html">All lessons</a>
+  <a href="0003-asyncio-several-jobs.html">Next: 0003 asyncio</a>
+</nav>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>
