@@ -3,7 +3,7 @@
   "subject": "Puzzles",
   "summary": "Days 1 to 9 of Advent of Code 2025, solved in Rust with AI help, taught back one Rust idea and one algorithm per day.",
   "mission": "Read, test and fix Rust myself, and judge the Rust an AI assistant writes, using my Advent of Code solutions as the practice ground.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Turn the dial: remainders and Result", "file": "lessons/0001-turn-the-dial.html",

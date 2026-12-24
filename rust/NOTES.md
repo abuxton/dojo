@@ -3,7 +3,7 @@
 - UK English. Plain, concrete language, second person.
 - Teach from the three crates as they are; changes happen in scratch copies under the repo's `tmp/` (`cp -r rust/host tmp/rust-host`), never in the originals.
 - Commands in lessons are written from the repo root (`cd rust/<crate>`), because the crate READMEs hard-code an old path.
-- The mission is a **draft** inferred by an agent (`mission_status: "draft"`). Confirm it with the person before building on it.
+- The mission was confirmed on the 24th of December 2026.
 - Practice material: the Advent of Code 2025 course in `../aoc25/` is also Rust. Link to it; don't duplicate it.
 - Next lessons, in the zone of proximal development: the Book's 21.2 (threads, a thread pool) on `host`; ownership and borrowing (`&stream` vs `mut stream`); moving `ping`'s packet code into `lib.rs` so it can have integration tests; checking the reply identifier.
 

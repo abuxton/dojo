@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "Six labs from a console.log to an Express web server, each wrapped in a lesson.",
   "mission": "Write small TypeScript programs for Node.js, up to a little web service, and let the type checker catch mistakes before they run.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Run it, and know who checked it", "file": "lessons/0001-run-it-and-know-who-checked-it.html",

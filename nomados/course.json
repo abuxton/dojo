@@ -3,7 +3,7 @@
   "subject": "Infrastructure",
   "summary": "A Docker imitation of jboero/nomados: Nomad agents in HCL, a three-node Compose cluster, and batch and system jobs.",
   "mission": "See what it means to run Nomad as a machine's only service manager, and replace a systemd unit with a Nomad job.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Nomad where init used to be", "file": "lessons/0001-nomad-where-init-used-to-be.html",

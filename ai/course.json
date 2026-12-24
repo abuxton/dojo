@@ -3,7 +3,7 @@
   "subject": "AI",
   "summary": "A uv project, two FastMCP servers and a Claude Desktop config: what each part does, and what's wrong with it.",
   "mission": "Give an AI assistant my own tools: small Python MCP servers that do real jobs on my machine, such as adding notes to my Obsidian vault.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "A uv project and its venv", "file": "lessons/0001-a-uv-project-and-its-venv.html",

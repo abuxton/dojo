@@ -1,6 +1,6 @@
 # Mission: Ansible (and the old Puppet Enterprise lab)
 
-> **Draft, to confirm.** An agent inferred this mission from the code in this folder. It is marked `"mission_status": "draft"` in `course.json` until you agree it or rewrite it.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Configure machines from code you can read and re-run, instead of by hand. Start with your own laptop, then a lab VM. This folder began that journey twice, once with Ansible (an install script and notes on pull mode) and once with a Vagrant lab for Puppet Enterprise, and finished neither.

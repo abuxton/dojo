@@ -1,6 +1,6 @@
 # Mission: TypeScript, from a script to a small web server
 
-> **Draft, to confirm.** An agent inferred this mission from the six labs, their READMEs and the folder's history (`git log -- typescript/`). It hasn't been agreed yet. Read it, change what's wrong, then set `"mission_status": "confirmed"` in `course.json`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Write small TypeScript programs that run on Node.js, and let the type checker catch mistakes before the code runs: first scripts, then a little web service with routes that return HTML and JSON.

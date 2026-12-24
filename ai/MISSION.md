@@ -1,6 +1,6 @@
 # Mission: Model Context Protocol servers in Python
 
-> **Draft, to confirm.** An agent inferred this mission from the code in this folder (`server.py`, `obsidian_agent.py` and a Claude Desktop config). It hasn't been agreed yet. Change it, then set `"mission_status": "confirmed"` in `course.json`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Give an AI assistant (Claude Desktop, Claude Code or any other MCP host) my own tools: small Python servers that let it do real jobs on my machine, such as adding a note to my Obsidian vault, without copying and pasting.

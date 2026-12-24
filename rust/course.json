@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "Cargo, a single-threaded web server from the Rust Book, and a rootless ping with socket2 and unit tests.",
   "mission": "Write small, dependable network tools in Rust from the standard library up, and understand the code well enough to judge what an AI assistant suggests.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Cargo and your first binary", "file": "lessons/0001-cargo-and-your-first-binary.html",

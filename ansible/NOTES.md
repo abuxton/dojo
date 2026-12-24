@@ -4,7 +4,7 @@
 - This folder was merged in from `abuxton/ansible-dojo` (commit `e73b938`). It is two things: an Ansible start (`install.sh`, `data/ansible.cfg`, `playbooks/notes.md`) and a Vagrant + Oscar lab for Puppet Enterprise (`Vagrantfile`, `config/*.yaml`). There was no playbook.
 - Don't change those files. New code for a lesson goes in `exercises/`, named after the lesson (`exercises/0002_local.yml`). Scratch copies go in the repo's `tmp/`.
 - Commands in lessons run from `ansible/`. Ansible here comes from Homebrew, so no venv is needed; if a lesson needs Python tools (ansible-lint, say), add a `requirements.txt` and use `.venv/bin/<tool>`.
-- The mission is a draft (`mission_status: "draft"`). Confirm it before building on it.
+- The mission was confirmed on the 24th of December 2026.
 
 ## What was run (24 December 2026, macOS on arm64)
 

@@ -1,6 +1,6 @@
 # Mission: Run Project N.O.M.A.D. with Docker Compose
 
-> **Draft, to confirm.** An agent inferred this mission from the code in this folder (one commit, which looks AI-generated). It hasn't been agreed yet. Read it, change what's wrong, then set `"mission_status": "confirmed"` in `course.json`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 I want an offline knowledge server (Project N.O.M.A.D., from Crosstalk Solutions) running on my own machine, and I want to understand the Docker Compose file that runs it well enough to change it, debug it and tear it down without losing data or opening holes in my network.

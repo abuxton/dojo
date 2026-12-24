@@ -3,7 +3,7 @@
   "subject": "Infrastructure",
   "summary": "Install Ansible today, write a first playbook against localhost, push vs pull, and read an old Vagrant + Oscar Puppet Enterprise lab.",
   "mission": "Configure machines from code I can read and re-run, starting with my own laptop, and decide whether the old Puppet Enterprise lab is worth reviving.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Install Ansible, and find its config", "file": "lessons/0001-install-ansible-and-find-its-config.html",

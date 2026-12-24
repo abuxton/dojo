@@ -1,6 +1,6 @@
 # Mission: Go, from a tutorial module to tools you can contribute to
 
-> **Draft, to confirm.** An agent inferred this mission from the code in this folder, its README and its git history. It hasn't been agreed yet. Read it, change what's wrong, then set `"mission_status": "confirmed"` in `course.json`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Read, test and change real Go command-line tools, such as the Terraform helper [`tfvar`](https://github.com/shihanng/tfvar) you've already helped with, without guessing at how modules, tests and tooling fit together. Later, call Go from other languages (the README's "Using Go in mobile apps" series).

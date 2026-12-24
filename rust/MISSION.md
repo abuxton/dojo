@@ -1,6 +1,6 @@
 # Mission: Rust for small network tools
 
-> **Draft, to confirm.** An agent inferred this mission from the code, READMEs and git history in `rust/` (November and December 2025). It has not been agreed yet. Change it, then set `"mission_status": "confirmed"` in `course.json`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Write small, dependable command-line and network tools in Rust (a web server, a ping probe) from the standard library up, so the low-level networking you work with every day stops being a black box. Use an AI assistant along the way, but understand the code well enough to judge what it suggests.

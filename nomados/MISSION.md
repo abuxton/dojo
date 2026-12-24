@@ -1,6 +1,6 @@
 # Mission: NomadOS, Nomad as the init system
 
-> **Draft, to confirm.** An agent inferred this mission from the code in this folder. It hasn't been agreed yet (`mission_status: "draft"` in `course.json`). Correct it, then change the status to `confirmed`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 See for myself what it means to run HashiCorp Nomad as a machine's only service manager, as in [jboero/nomados](https://github.com/jboero/nomados): bring up a small Nomad cluster on a laptop, and replace the kind of thing a systemd unit does with a Nomad job.

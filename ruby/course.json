@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "Learn Ruby the Hard Way ex1–ex14, re-checked on Ruby 3.3: output, sums, strings, heredocs, input and a first library.",
   "mission": "Write small Ruby command-line scripts from scratch: clear output, correct sums, formatted strings, and input from arguments and the keyboard.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Printing and comments", "file": "lessons/0001-printing-and-comments.html",

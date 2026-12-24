@@ -1,6 +1,6 @@
 # Mission: Ruby the Hard Way
 
-> **Draft, to confirm.** An agent inferred this mission from the code, the README and the Git history. It has not been agreed yet (`"mission_status": "draft"` in `course.json`). Change it to say what you really want, then set the status to `confirmed`.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 Get past "I can copy the exercises" to "I can write a small Ruby script myself": one that prints clear output, does sums, builds strings and takes input from the command line or the keyboard. The README calls it "one of those somewhere elses" on the way to learning Ruby, so the aim is a firm base for whatever Ruby comes next.

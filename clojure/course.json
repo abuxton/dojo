@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "A 2015 \"learn Clojure in Y minutes\" tour, worked through section by section at a REPL.",
   "mission": "Write small, correct Clojure programs with immutable data at a REPL, without leaning on a crib sheet.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Forms, the REPL and types", "file": "lessons/0001-forms-the-repl-and-types.html", "summary": "Install, clj, evaluation, Java types, quote and eval", "code": ["test.clj"]},

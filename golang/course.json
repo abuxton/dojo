@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "The 2020 Go modules tutorial, re-read: go.mod and /v3 imports, go test, and the tooling around a commit.",
   "mission": "Read, test and change real Go command-line tools, such as tfvar, without guessing at how modules, tests and tooling fit together.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "One module, two major versions", "file": "lessons/0001-one-module-two-major-versions.html",

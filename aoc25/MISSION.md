@@ -1,6 +1,6 @@
 # Mission: Rust through Advent of Code 2025
 
-> **Draft, to confirm.** An agent inferred this mission from the code, the commit history and `README.md`. It is marked `"mission_status": "draft"` in `course.json` until you agree it, or change it.
+> **Confirmed** on the 24th of December 2026. An agent drafted it from the code in this folder, and it was then reviewed and agreed.
 
 ## Why
 I used Advent of Code 2025 to learn Rust, with an AI assistant (GitHub Copilot) writing much of the first draft. Next I want to read, test and fix Rust myself: to know why an answer is wrong when the tests pass, and to judge the Rust an assistant hands me rather than take it on trust.
