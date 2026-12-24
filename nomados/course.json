@@ -1,0 +1,22 @@
+{
+  "title": "NomadOS: Nomad as the init system",
+  "subject": "Infrastructure",
+  "summary": "A Docker imitation of jboero/nomados: Nomad agents in HCL, a three-node Compose cluster, and batch and system jobs.",
+  "mission": "See what it means to run Nomad as a machine's only service manager, and replace a systemd unit with a Nomad job.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Nomad where init used to be", "file": "lessons/0001-nomad-where-init-used-to-be.html",
+     "summary": "PID 1, nomadinit.c, the Dockerfile and the Compose cluster; validating Compose",
+     "code": ["README.md", "Dockerfile", "docker-compose.yml"]},
+    {"id": "0002", "title": "Server and client agents", "file": "lessons/0002-server-and-client-agents.html",
+     "summary": "Agent roles in HCL, server_join, raw_exec options, and what entrypoint.sh starts",
+     "code": ["config/nomad-server.hcl", "config/nomad-client.hcl", "config/init.json", "entrypoint.sh", "exercises/0002_exec_in_pipeline.sh"]},
+    {"id": "0003", "title": "Batch and system jobs", "file": "lessons/0003-batch-and-system-jobs.html",
+     "summary": "Job, group, task; scheduler types; restart, resources and logs; job run and alloc logs",
+     "code": ["jobs/hello-world.hcl", "jobs/system-service.hcl"]}
+  ],
+  "reference": [
+    {"title": "Nomad for NomadOS cheat sheet", "file": "reference/nomad-cheatsheet.html"}
+  ]
+}

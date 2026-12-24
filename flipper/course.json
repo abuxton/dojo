@@ -1,0 +1,16 @@
+{
+  "title": "Flipper Zero: better JavaScript apps",
+  "subject": "Hardware",
+  "summary": "Beyond say.js: the Flipper's event loop, GPIO, views and serial.",
+  "mission": "Write Flipper JS apps more ambitious than say.js, on an event loop I understand.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "State without closures", "file": "lessons/0001-state-without-closures.html", "summary": "Extras and the returned array", "code": ["exercises/0001_ticker.js"]},
+    {"id": "0002", "title": "Three event sources, one loop", "file": "lessons/0002-three-event-sources.html", "summary": "Timer, GPIO interrupt, dialog, Back key", "code": ["exercises/0002_three_sources.js"]},
+    {"id": "0003", "title": "Talk to the Pico, both ways", "file": "lessons/0003-talk-to-the-pico.html", "summary": "A serial PING/PONG protocol", "code": ["exercises/0003_ping.js", "exercises/0003_pico_pong.py"]}
+  ],
+  "reference": [
+    {"title": "Flipper JS event loop", "file": "reference/flipper-js-event-loop.html"}
+  ]
+}

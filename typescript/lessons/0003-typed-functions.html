@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Typed functions</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0003 · about 15 minutes</div>
+  <h1>Typed functions</h1>
+  <p class="lede">Write a function whose parameters, defaults and return type the checker enforces at every call, including a function passed in as an argument.</p>
+</header>
+
+<p><strong>Mission link:</strong> every route in your Lab 06 server is a function you hand to Express. Before that makes sense, you need to read and write a function type such as <code>(n: number) =&gt; number</code>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-run-it-and-know-who-checked-it.html">0001</a>, <a href="0002-let-the-compiler-infer.html">0002</a>.)</p>
+<ol>
+  <li>After <code>let id: string | number = "a"; id = 42;</code>, what type does TypeScript give <code>id</code>?</li>
+  <li>What must you do before you can use a value of type <code>unknown</code>?</li>
+  <li>Which command checks every file in the course without running any?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab03-functions/functions.ts"><code>lab03-functions/functions.ts</code></a> and its <a href="../lab03-functions/README.md">lab README</a>.</p>
+<pre style="white-space: pre-wrap">function greetWithTitle(name: string, title?: string): string {
+  if (title) {
+    return `Hello, ${title} ${name}!`;
+  }
+  return `Hello, ${name}!`;
+}
+
+function repeat(text: string, times: number = 3): string {
+  return text.repeat(times);
+}
+
+const transform = (value: number, fn: (n: number) =&gt; number): number =&gt; fn(value);
+const double = (n: number) =&gt; n * 2;</pre>
+
+<h2>The idea</h2>
+<table>
+  <tr><th>You write</th><th>The checker reads it as</th></tr>
+  <tr><td><code>(name: string): string</code></td><td>takes a string, must return a string</td></tr>
+  <tr><td><code>title?: string</code></td><td>may be left out; inside, its type is <code>string | undefined</code></td></tr>
+  <tr><td><code>times: number = 3</code></td><td>may be left out; inside, always a <code>number</code></td></tr>
+  <tr><td><code>(): void</code></td><td>returns no useful value</td></tr>
+  <tr><td><code>fn: (n: number) =&gt; number</code></td><td>a function that takes a number and returns one</td></tr>
+</table>
+<p>An optional parameter “will actually have the type <code>number | undefined</code> because unspecified parameters in JavaScript get the value <code>undefined</code>”, while with a default “any <code>undefined</code> argument will be replaced”.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">[1]</a></sup> That's why <code>greetWithTitle</code> has to check <code>title</code> before using it, and <code>repeat</code> doesn't have to check <code>times</code>.</p>
+<p>“The syntax <code>(a: string) =&gt; void</code> means ‘a function with one parameter, named <code>a</code>, of type <code>string</code>, that doesn’t have a return value’.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">[1]</a></sup> <code>void</code> “represents the return value of functions which don’t return a value”, like <code>logMessage</code>.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">[1]</a></sup> Notice <code>double</code> has no return type: TypeScript infers <code>number</code> from <code>n * 2</code>, as in lesson 0002.</p>
+
+<div class="note"><strong>Worth knowing:</strong> <code>if (title)</code> narrows by <em>truthiness</em>, so an empty string counts as “no title”: <code>greetWithTitle("Alice", "")</code> prints <code>Hello, Alice!</code>. That's fine here. When <code>""</code> or <code>0</code> is a real value, check <code>title !== undefined</code> instead.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>typescript/</code>, run the lab:
+<pre>npx ts-node lab03-functions/functions.ts</pre>
+  The last line is <code>double(7) = 14</code>.</li>
+  <li><strong>Break it on purpose,</strong> in a scratch copy:
+<pre>mkdir -p tmp
+cp lab03-functions/functions.ts tmp/functions.ts
+echo 'export {};' &gt;&gt; tmp/functions.ts</pre>
+  Add these three lines to the end of <code>tmp/functions.ts</code>, predict an error for each, then run <code>npx tsc --noEmit -p .</code>:
+<pre>greet();
+repeat("x", "2");
+const n: number = logMessage("hi");</pre>
+  You get three: <code>TS2554: Expected 1 arguments, but got 0</code>, <code>TS2345: Argument of type 'string' is not assignable to parameter of type 'number'</code>, and <code>TS2322: Type 'void' is not assignable to type 'number'</code>.</li>
+  <li><strong>Your turn:</strong> delete those lines. Write <code>applyTwice</code>, which takes a number and a function of type <code>(n: number) =&gt; number</code> and applies it twice. <code>applyTwice(7, double)</code> should print <code>28</code>. Then try passing <code>greet</code> instead of <code>double</code>, and read the error.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can type a function's parameters, defaults and return value, and accept another function as an argument.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="A left-out optional parameter is undefined, so its type includes undefined.">
+    <legend>1. Inside <code>greetWithTitle</code>, what is the type of <code>title</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>string</code>, nothing else</label>
+    <label><input type="radio" name="q1" value="b"> <code>string | undefined</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>string | null</code></label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The default replaces undefined, so times is always a number inside.">
+    <legend>2. Why doesn't <code>repeat</code> need to check <code>times</code> before using it?</legend>
+    <label><input type="radio" name="q2" value="a"> Callers are forced to pass it</label>
+    <label><input type="radio" name="q2" value="b"> Numbers can never ever be undefined</label>
+    <label><input type="radio" name="q2" value="c"> The default replaces any undefined value</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="greet takes a string and returns a string, which doesn't match (n: number) => number.">
+    <legend>3. You call <code>transform(7, greet)</code>. What happens?</legend>
+    <label><input type="radio" name="q3" value="a"> A type error at the call</label>
+    <label><input type="radio" name="q3" value="b"> It prints Hello, 7! quite happily</label>
+    <label><input type="radio" name="q3" value="c"> A crash, but only at runtime</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">TypeScript Handbook: More on Functions</a>. Read “Function Type Expressions”, “Optional Parameters” and “Return type <code>void</code>”.</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why is <code>void</code> not the same as <code>undefined</code>?”, or “when should I write a return type rather than let it be inferred?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-let-the-compiler-infer.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-loops-and-array-methods.html">Next: 0004 Loops and array methods</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

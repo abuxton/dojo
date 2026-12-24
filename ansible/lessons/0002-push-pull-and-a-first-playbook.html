@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Push, pull, and a first playbook</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ansible · Lesson 0002 · about 15 minutes</div>
+  <h1>Push, pull, and a first playbook</h1>
+  <p class="lede">Write the playbook this folder never had, run it against your own machine in check mode, and know where <code>ansible-pull</code> fits.</p>
+</header>
+
+<p><strong>Mission link:</strong> configuring a machine from code means a playbook. The notes in this folder got as far as “pull mode from Git”; this lesson writes the first play and runs it the safe way.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Before you scroll: in what order does Ansible look for its config file? Which two packages can you install, and how do they differ? Which command proves the config a run is using? (<a href="0001-install-ansible-and-find-its-config.html">Lesson 0001</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p><a href="../playbooks/notes.md"><code>playbooks/notes.md</code></a>, the only file in <code>playbooks/</code>:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">Ansible playbooks are set configurations.
+
+Ansible works in Pull mode if you use this, requires testing and development pulls from Git.
+http://docs.ansible.com/ansible/playbooks_intro.html#ansible-pull</pre>
+<p>There is no playbook yet, so this lesson adds one as an exercise: <a href="../exercises/0002_local.yml"><code>exercises/0002_local.yml</code></a>.</p>
+
+<div class="note"><strong>Out of date in the code.</strong> The link in <code>notes.md</code> returns 404. The same section, “Ansible-Pull”, now lives on the <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html#ansible-pull">playbooks page</a>, and the command has its own reference page.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/cli/ansible-pull.html">[1]</a></sup></div>
+
+<h2>Plays, tasks, modules</h2>
+<p>“A playbook consists of one or more ‘plays’ in an ordered list.” Each play runs one or more tasks, and “each task calls an Ansible module”. Playbooks are written “in YAML format with a minimum of syntax”.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html">[2]</a></sup> A play “maps managed nodes (hosts) to tasks”.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/getting_started/basic_concepts.html">[3]</a></sup></p>
+<pre>- name: Look at this machine, then describe one change
+  hosts: localhost
+  gather_facts: true
+  tasks:
+    - name: Say what Ansible found
+      ansible.builtin.debug:
+        msg: "{{ ansible_facts['system'] }} …"
+
+    - name: Make a scratch folder in the repo's tmp/ …
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../tmp/ansible-0002"
+        state: directory
+        mode: "0755"</pre>
+<p>The second task doesn't say “run <code>mkdir</code>”. It says the folder should <em>exist</em>. That is what your note meant by “set configurations”: you describe the state, and “most Ansible modules check whether the desired final state has already been achieved” before doing anything.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html">[2]</a></sup> Running it twice should change nothing the second time. That property is called <strong>idempotency</strong>.</p>
+
+<h2>Push and pull</h2>
+<table>
+  <tr><th></th><th>Push (the default)</th><th>Pull</th></tr>
+  <tr><td>Command</td><td><code>ansible-playbook</code></td><td><code>ansible-pull</code></td></tr>
+  <tr><td>Runs on</td><td>The control node, reaching out to managed nodes</td><td>Each managed node, on itself</td></tr>
+  <tr><td>Playbooks come from</td><td>Files on the control node</td><td>A Git repository it checks out (<code>-U URL</code>)</td></tr>
+  <tr><td>Started by</td><td>You, when you run it</td><td>Usually cron, on a schedule</td></tr>
+</table>
+<p><code>ansible-pull</code> is “used to pull a remote copy of ansible on each managed node, each set to run via cron and update playbook source via a source repository. This inverts the default push architecture of ansible into a pull architecture”. Unless told otherwise it runs a playbook named after the host's fully-qualified domain name, then its hostname, “and finally a playbook named local.yml”. <code>-o</code> runs only if the repository has changed.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/cli/ansible-pull.html">[1]</a></sup></p>
+<p>Running against your own laptop is the simplest case of both: the <code>local</code> connection plugin “allows ansible to execute tasks on the Ansible ‘controller’ instead of on a remote host”.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/local_connection.html">[4]</a></sup></p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ansible/</code>, check the YAML parses:
+<pre>ansible-playbook -i localhost, -c local \
+  exercises/0002_local.yml --syntax-check</pre>
+  It prints <code>playbook: exercises/0002_local.yml</code>. The trailing comma in <code>-i localhost,</code> makes it a host list rather than a file name.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/cli/ansible-pull.html">[1]</a></sup></li>
+  <li>Dry-run it. “In check mode, Ansible runs without making any changes”, and <code>--diff</code> shows what would change:<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">[5]</a></sup>
+<pre>ansible-playbook -i localhost, -c local \
+  exercises/0002_local.yml --check --diff</pre>
+  Here the debug task printed <code>Darwin 27.3, Python 3.15.3</code>, the file task showed <code>"state": "absent"</code> → <code>"directory"</code>, and the recap read <code>ok=3 changed=1</code>. Check <code>ls ../tmp</code>: no <code>ansible-0002</code> yet.</li>
+  <li><strong>Break it on purpose:</strong> predict what the recap says if you run it for real (drop <code>--check</code>), then a second time. The folder lands in the repo's git-ignored <code>tmp/</code>. (The agent only ran check mode here; this step is yours.)</li>
+  <li><strong>Your turn:</strong> copy the playbook to <code>../tmp/local.yml</code>, the name <code>ansible-pull</code> looks for, and add a task that makes sure a second folder exists. Check-mode it the same way.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a playbook that describes your machine, proven safe with <code>--check</code> before it touches anything.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="ansible-pull runs on each managed node, checks out a Git repository, and is usually run from cron.">
+    <legend>1. Where does <code>ansible-pull</code> run?</legend>
+    <label><input type="radio" name="q1" value="a"> On the control node, over SSH</label>
+    <label><input type="radio" name="q1" value="b"> On a central Ansible Git server</label>
+    <label><input type="radio" name="q1" value="c"> On each managed node, by itself</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Check mode runs without making changes; the recap's changed count is a prediction.">
+    <legend>2. With <code>--check</code>, the recap says <code>changed=1</code>. What happened to the folder?</legend>
+    <label><input type="radio" name="q2" value="a"> Nothing yet; Ansible only predicted the change</label>
+    <label><input type="radio" name="q2" value="b"> Ansible made it, then removed it again</label>
+    <label><input type="radio" name="q2" value="c"> Ansible made it inside a temporary copy</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="With no playbook named, ansible-pull tries the FQDN, then the hostname, then local.yml.">
+    <legend>3. You give <code>ansible-pull</code> no playbook name. What does it try last?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>site.yml</code></label>
+    <label><input type="radio" name="q3" value="b"> <code>local.yml</code></label>
+    <label><input type="radio" name="q3" value="c"> <code>main.yml</code></label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="A play maps hosts to tasks; each task calls one module.">
+    <legend>4. In a playbook, what does a single task call?</legend>
+    <label><input type="radio" name="q4" value="a"> A whole play</label>
+    <label><input type="radio" name="q4" value="b"> An inventory group</label>
+    <label><input type="radio" name="q4" value="c"> One Ansible module</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html">Ansible docs: Ansible playbooks</a>. Read “Playbook syntax”, “Desired state and idempotency” and “Running playbooks in check mode”, then the short <a href="https://docs.ansible.com/projects/ansible/latest/cli/ansible-pull.html">ansible-pull</a> page.</p>
+<p>Keep the <a href="../reference/ansible-and-oscar.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what would a cron line for <code>ansible-pull</code> against my own repo look like?”, or “when is pull better than push?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-install-ansible-and-find-its-config.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-read-the-oscar-lab.html">Next: 0003 Read the Oscar lab before you run it</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

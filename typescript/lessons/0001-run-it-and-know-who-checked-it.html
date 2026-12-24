@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Run it, and know who checked it</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0001 · about 15 minutes</div>
+  <h1>Run it, and know who checked it</h1>
+  <p class="lede">Run a <code>.ts</code> file in one command, and tell a type error from a program that merely runs.</p>
+</header>
+
+<p><strong>Mission link:</strong> the point of TypeScript is that mistakes show up <em>before</em> the code runs. That only works if the tool you run actually checks the types. This lesson shows you which tools do.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab01-hello-world/hello.ts"><code>lab01-hello-world/hello.ts</code></a> and its <a href="../lab01-hello-world/README.md">lab README</a>, plus the course's <a href="../package.json"><code>package.json</code></a> and <a href="../tsconfig.json"><code>tsconfig.json</code></a>.</p>
+<pre>const message: string = "Hello, TypeScript!";
+console.log(message);
+
+// TypeScript knows the type — hover over 'message' in VS Code to see it
+const year: number = new Date().getFullYear();</pre>
+<p>The <code>: string</code> and <code>: number</code> after the names are <strong>type annotations</strong>. Everything else is plain JavaScript.</p>
+
+<h2>The idea</h2>
+<p>TypeScript “offers all of JavaScript’s features, and an additional layer on top of these: TypeScript’s type system.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html">[1]</a></sup> Nothing runs the types. Before the code runs, a tool strips them out: “Type annotations never change the runtime behavior of your program.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html">[2]</a></sup></p>
+<p>So there are two separate jobs: <strong>checking</strong> the types (static type checking, done before the program runs<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html">[2]</a></sup>) and <strong>running</strong> the JavaScript that's left. Three tools you have here split those jobs differently:</p>
+<table>
+  <tr><th>Command</th><th>Checks types?</th><th>Runs the code?</th></tr>
+  <tr><td><code>npx ts-node file.ts</code></td><td>Yes, by default (<code>typeCheck</code> defaults to <code>true</code>)<sup class="cite"><a href="https://typestrong.org/ts-node/docs/options/">[3]</a></sup></td><td>Yes</td></tr>
+  <tr><td><code>node file.ts</code></td><td>No: “no type checking is performed”<sup class="cite"><a href="https://nodejs.org/api/typescript.html">[4]</a></sup></td><td>Yes, on Node 22.18 and later</td></tr>
+  <tr><td><code>npx tsc --noEmit -p .</code></td><td>Yes, every file in <code>tsconfig.json</code></td><td>No</td></tr>
+</table>
+<p>The labs use <code>ts-node</code>, “a TypeScript execution engine and REPL for Node.js”.<sup class="cite"><a href="https://typestrong.org/ts-node/docs/">[5]</a></sup> The course's <code>tsconfig.json</code> sets <code>"strict": true</code>, which switches on the stricter checks such as <code>noImplicitAny</code> and <code>strictNullChecks</code>.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html">[2]</a></sup></p>
+
+<div class="note"><strong>Newer than the lab:</strong> the lab README asks for Node 18 or later, and was written when you needed <code>ts-node</code> to run a <code>.ts</code> file at all. Node.js now strips types itself: added in v22.6.0, on by default from v23.6.0, stable from v25.2.0.<sup class="cite"><a href="https://nodejs.org/api/typescript.html">[4]</a></sup> That's handy, but it only <em>runs</em> the code. Keep a checker in the loop.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Install the course's tools, once, from the <code>typescript/</code> folder:
+<pre>cd typescript/
+npm ci</pre>
+  <code>npm ci</code> installs exactly what <code>package-lock.json</code> lists and “will never write to package.json or any of the package-locks”.<sup class="cite"><a href="https://docs.npmjs.com/cli/v11/commands/npm-ci">[6]</a></sup> (The lab README says <code>npm install</code>, which may update the lock file.)</li>
+  <li>Run the lab:
+<pre>npx ts-node lab01-hello-world/hello.ts</pre>
+  You should see <code>Hello, TypeScript!</code> and <code>Welcome to TypeScript in 2026!</code> (or whatever year it is).</li>
+  <li><strong>Break it on purpose,</strong> in a scratch copy. <code>tmp/</code> is ignored by git:
+<pre>mkdir -p tmp
+cp lab01-hello-world/hello.ts tmp/hello.ts
+echo 'export {};' >> tmp/hello.ts</pre>
+  Why the <code>export {};</code>? A file with no top-level <code>import</code> or <code>export</code> is a <em>script</em>, “whose contents are available in the global scope”.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/modules.html">[7]</a></sup> The labs are all scripts, so without it <code>tsc</code> sees two global <code>message</code>s and reports <code>TS2451: Cannot redeclare block-scoped variable</code>. The empty export makes your copy a module with its own scope.</li>
+  <li>In <code>tmp/hello.ts</code>, change the <code>message</code> line to <code>const message: string = 42;</code>. Predict what each of these does, then run them:
+<pre>npx ts-node tmp/hello.ts
+node tmp/hello.ts
+npx tsc --noEmit -p .</pre>
+  <code>ts-node</code> refuses with <code>error TS2322: Type 'number' is not assignable to type 'string'</code>. <code>node</code> prints a warning about the module type, then happily prints <code>42</code>. <code>tsc</code> reports the same TS2322 error, and nothing for the six labs.</li>
+  <li><strong>Your turn:</strong> in <code>tmp/hello.ts</code>, put the line back, then remove the <code>: number</code> from <code>year</code>. Run <code>npx tsc --noEmit -p .</code> again. No error: TypeScript inferred <code>number</code> from <code>getFullYear()</code>. Lesson 0002 is about that.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can run a TypeScript file, and you know that a program running is not the same as its types being right.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Node strips the types and runs what's left; it never checks them.">
+    <legend>1. You run <code>node tmp/hello.ts</code> with <code>const message: string = 42;</code>. What happens?</legend>
+    <label><input type="radio" name="q1" value="a"> It stops with error TS2322</label>
+    <label><input type="radio" name="q1" value="b"> It prints 42 without complaint</label>
+    <label><input type="radio" name="q1" value="c"> It asks to install tsc</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Annotations are erased before the code runs, so they can't change what it does.">
+    <legend>2. What do type annotations do at runtime?</legend>
+    <label><input type="radio" name="q2" value="a"> They convert values to the declared type</label>
+    <label><input type="radio" name="q2" value="b"> They throw errors when a value mismatches</label>
+    <label><input type="radio" name="q2" value="c"> Nothing at all, they are stripped away</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="tsc with --noEmit checks every file the tsconfig includes and writes nothing.">
+    <legend>3. Which command checks every <code>.ts</code> file in the course without running any of them?</legend>
+    <label><input type="radio" name="q3" value="a"> Run tsc with the noEmit flag</label>
+    <label><input type="radio" name="q3" value="b"> Run ts-node on each lab file</label>
+    <label><input type="radio" name="q3" value="c"> Run node on each lab file</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="npm ci installs exactly what the lock file says and never writes to it.">
+    <legend>4. Why does this course use <code>npm ci</code> rather than <code>npm install</code>?</legend>
+    <label><input type="radio" name="q4" value="a"> It installs packages globally for every project</label>
+    <label><input type="radio" name="q4" value="b"> It installs the lock file's versions, unchanged</label>
+    <label><input type="radio" name="q4" value="c"> It upgrades every package to the latest</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html">TypeScript Handbook: The Basics</a>. Read “Static type-checking”, “tsc, the TypeScript compiler” and “Erased Types”.</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “if <code>tsc</code> finds an error, does it still write a <code>.js</code> file?”, or “when would I pick <code>node file.ts</code> over <code>ts-node</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-let-the-compiler-infer.html">Next: 0002 Let the compiler infer</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

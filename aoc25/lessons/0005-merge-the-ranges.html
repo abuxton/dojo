@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Merge the ranges: sort, sweep and useful errors</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0005 · Day 5 · about 15 minutes</div>
+  <h1>Merge the ranges: sort, sweep and useful errors</h1>
+  <p class="lede">Merge overlapping ranges in one pass after a sort, and give every parse failure a message that says where it went wrong.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 5's history reads “erroneous ranges”, then “handle larger numeric range”, then “erroneous generated part 2”. Merging ranges is a small algorithm that is easy to get nearly right. This lesson shows you how to test the “nearly”. The puzzle is <a href="https://adventofcode.com/2025/day/5">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: why does day 4 convert an index to <code>isize</code> before adding an offset? What does <code>v.get(i)</code> give you that <code>v[i]</code> doesn't? Why does part 2 of day 4 find every cell before changing any? Check against <a href="0004-grids-and-neighbours.html">lesson 0004</a>. And from <a href="0001-turn-the-dial.html">lesson 0001</a>: what does <code>?</code> do with an <code>Err</code>?</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day5/src/main.rs"><code>day5/src/main.rs</code></a>. Parsing one number, with a message:</p>
+<pre>let a: u64 = parts[0].trim().parse()
+    .map_err(|e| format!(
+        "Invalid number '{}' in range on line {}: {}",
+        parts[0].trim(),
+        line_num + 1,
+        e
+    ))?;</pre>
+<p>Merging, in <code>count_ids_in_ranges</code>:</p>
+<pre>for &amp;(a, b) in &amp;sorted[1..] {
+    if a &lt;= current.1 + 1 {
+        // Overlapping or adjacent - merge
+        current.1 = current.1.max(b);
+    } else {
+        // Gap - save current and start new
+        merged.push(current);
+        current = (a, b);
+    }
+}</pre>
+
+<h2>The Rust idea: errors that carry their context</h2>
+<ul>
+  <li><strong><code>map_err</code></strong> swaps the error inside a <code>Result</code> for another one, here a <code>String</code> built with <code>format!</code> that names the line and the bad text. The original error <code>e</code> goes on the end.</li>
+  <li><strong><code>?</code> converts the error for you:</strong> errors passed to <code>?</code> “go through the <code>from</code> function”, and are “converted into the error type defined in the return type of the current function”.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[1]</a></sup> So a <code>String</code> error becomes the <code>Box&lt;dyn Error&gt;</code> that <code>solve</code> returns.</li>
+  <li><strong>Tuples:</strong> a range is a <code>(u64, u64)</code>; <code>current.1</code> is its end. <code>for &amp;(a, b) in &amp;sorted[1..]</code> takes every range after the first and unpacks each into <code>a</code> and <code>b</code>.</li>
+  <li><strong><code>sort_by_key</code></strong> sorts by whatever the closure returns, here the start <code>r.0</code>. It's stable, which means it “does not reorder equal elements”.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.slice.html#method.sort_by_key">[2]</a></sup></li>
+</ul>
+
+<h2>The algorithm idea: sort, then sweep</h2>
+<p>Once the ranges are sorted by start, any range that overlaps the one you're building must come next. So one pass is enough: keep a <code>current</code> range; if the next one starts no later than one past its end, stretch <code>current</code>; otherwise there's a gap, so save <code>current</code> and start again. Counting is then easy: <code>b - a + 1</code> per merged range. The work is the sort, <em>O</em>(<em>n</em> log <em>n</em>),<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.slice.html#method.sort_by_key">[2]</a></sup> plus one pass.</p>
+<p>Part 1 doesn't use the merged list: it checks each query against every range with <code>.any(…)</code>. That's fine for this input. With far more queries you'd search the merged, sorted list instead.</p>
+
+<div class="warn"><strong>Two things the tests don't catch.</strong> First, <code>input.split("\n\n")</code> only finds the blank line in a file saved with <code>\n</code> line endings. A file with Windows <code>\r\n</code> endings gives one section, and <code>solve</code> returns an error. Second, the <code>+ 1</code> (merge <em>adjacent</em> ranges) can't change the count: 1–5 and 6–10 hold ten IDs merged or not. The test <code>adjacent_ranges_merge</code> passes either way.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it:
+<pre>cd aoc25/day5
+cargo test
+cargo run</pre>
+  Ten tests pass, and two labelled lines print.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day5 ../tmp/day5-scratch &amp;&amp; cd ../tmp/day5-scratch</code>. Comment out <code>sorted.sort_by_key(|r| r.0);</code>. Predict which test fails, then run <code>cargo test</code>. The example test fails, one ID short: an unsorted range arrived after the one it should have joined. Put the sort back, then remove the <code>+ 1</code> and run again. Everything passes, as the warning above said it would.</li>
+  <li><strong>Your turn:</strong> add a test that proves the line-ending problem:
+<pre>#[test]
+fn crlf() { assert!(solve("1-10\r\n\r\n3\r\n").is_ok()); }</pre>
+  Run <code>cargo test crlf</code>. It fails. Can you say which line of <code>solve</code> is to blame, without looking back?</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can merge ranges in one sweep, and you can tell a test that guards a line of code from one that can't fail.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="After sorting by start, anything that overlaps the current range must be next in the list.">
+    <legend>1. Why must the ranges be sorted before the sweep?</legend>
+    <label><input type="radio" name="q1" value="a"> So that the total fits <code>u64</code></label>
+    <label><input type="radio" name="q1" value="b"> So that overlapping ranges arrive next</label>
+    <label><input type="radio" name="q1" value="c"> So that duplicates are removed first</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="? calls From to convert the error into the function's own error type, here Box<dyn Error>.">
+    <legend>2. <code>map_err</code> makes a <code>String</code> error. How does <code>?</code> return it from a function whose error type is <code>Box&lt;dyn Error&gt;</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> It panics, because the types differ</label>
+    <label><input type="radio" name="q2" value="b"> It prints the string, then returns</label>
+    <label><input type="radio" name="q2" value="c"> It converts it using <code>From</code> automatically</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Adjacent ranges hold the same IDs merged or separate, so the total can't change.">
+    <legend>3. Why does <code>adjacent_ranges_merge</code> pass without the <code>+ 1</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> The total count is the same</label>
+    <label><input type="radio" name="q3" value="b"> The test never calls the function</label>
+    <label><input type="radio" name="q3" value="c"> The ranges given are not adjacent</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">The Rust Book, 9.2</a> again, this time the paragraph that starts “There is a difference between what the <code>match</code> expression … does and what the <code>?</code> operator does”.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I make <code>solve</code> accept <code>\r\n</code> files?”, or “rewrite part 1 to binary-search the merged ranges”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0004-grids-and-neighbours.html">Previous: 0004</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0006-read-the-columns.html">Next: 0006 Read the columns</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

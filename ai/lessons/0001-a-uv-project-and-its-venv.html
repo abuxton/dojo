@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · A uv project and its venv</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">AI · Lesson 0001 · about 15 minutes</div>
+  <h1>A uv project and its venv</h1>
+  <p class="lede">Say what each of the four project files in <code>ai/</code> is for, and run code in the project's own environment with <code>uv run</code>.</p>
+</header>
+
+<p><strong>Mission link:</strong> every MCP server you give an assistant is a Python program that a host such as Claude Desktop starts for you. If you can't say which Python and which packages it runs with, you can't say why it works on your machine and fails in the host. This lesson pins that down with the smallest program in the folder.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../main.py"><code>main.py</code></a>, <a href="../pyproject.toml"><code>pyproject.toml</code></a>, <a href="../uv.lock"><code>uv.lock</code></a> and <a href="../.python-version"><code>.python-version</code></a>.</p>
+<pre>import rich
+from rich  import print
+
+def main():
+    print("Hello from ai!")</pre>
+<pre>[project]
+name = "ai"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28.1",
+    "mcp[cli]>=1.6.0",
+    "requests>=2.32.3",
+    "rich>=14.0.0",
+]</pre>
+
+<h2>Four files, four jobs</h2>
+<table>
+  <tr><th>File</th><th>Job</th><th>Commit it?</th></tr>
+  <tr><td><code>pyproject.toml</code></td><td>What you <em>asked for</em>: the project's name, Python range and dependency ranges. uv needs it “to identify the root directory of a project”.<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/projects/layout/">[1]</a></sup></td><td>Yes</td></tr>
+  <tr><td><code>uv.lock</code></td><td>What you <em>got</em>: the exact version of every package, including the ones your dependencies pulled in. A “cross-platform lockfile”, managed by uv, which “should not be edited manually”.<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/projects/layout/">[1]</a></sup></td><td>Yes</td></tr>
+  <tr><td><code>.python-version</code></td><td>Which Python to use by default (here <code>3.13</code>). <code>uv python pin</code> writes it.<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/python-versions/">[2]</a></sup></td><td>Yes</td></tr>
+  <tr><td><code>.venv/</code></td><td>The installed packages themselves, next to <code>pyproject.toml</code>. “It is not recommended to include the .venv directory in version control.”<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/projects/layout/">[1]</a></sup> Here <code>ai/.gitignore</code> lists it too.</td><td>No</td></tr>
+</table>
+<p><code>pyproject.toml</code> says <code>mcp[cli]&gt;=1.6.0</code>, “1.6.0 or anything newer”. <code>uv.lock</code> says exactly <code>1.6.0</code>. That difference matters more than it looks; see the note below.</p>
+
+<h2>What <code>uv run</code> does first</h2>
+<p>You never activate the venv. “When <code>uv run</code> is used, the project is locked and synced before invoking the requested command.”<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/projects/sync/">[3]</a></sup> Locking checks <code>uv.lock</code> still matches <code>pyproject.toml</code>; syncing installs exactly what the lockfile says into <code>.venv/</code>. Then your command runs with <code>.venv</code>'s Python. <code>uv sync</code> does the first two steps on their own.</p>
+<p><code>from rich import print</code> swaps the built-in <code>print</code> for Rich's, which “takes the same arguments” and “may be used as a drop-in replacement”, and understands console markup such as <code>[italic red]Hello[/italic red]</code>.<sup class="cite"><a href="https://rich.readthedocs.io/en/stable/introduction.html">[4]</a></sup></p>
+
+<h2>The trap: a script with its own metadata</h2>
+<p><code>server.py</code> and <code>obsidian_agent.py</code> start with an inline metadata block (PEP 723):<sup class="cite"><a href="https://peps.python.org/pep-0723/">[5]</a></sup></p>
+<pre># /// script
+# requires-python = ">=3.13"
+# dependencies = [
+#     "httpx",
+#     "mcp",
+#     "os",
+# ]
+# ///</pre>
+<p>uv treats that block as the script's own project: “Scripts that declare inline metadata are automatically executed in environments isolated from the project.”<sup class="cite"><a href="https://docs.astral.sh/uv/concepts/projects/run/">[6]</a></sup> So <code>uv run server.py</code> ignores <code>pyproject.toml</code> and <code>uv.lock</code>, and tries to install <code>os</code> from PyPI. But <code>os</code> is part of the standard library, and you don't declare those:<sup class="cite"><a href="https://docs.astral.sh/uv/guides/scripts/">[7]</a></sup> there is no PyPI package called <code>os</code>.</p>
+
+<div class="note"><strong>Why the lockfile is holding this folder together.</strong> The newest MCP Python SDK is v2, which renamed <code>FastMCP</code> to <code>MCPServer</code>; “importing <code>mcp.server.fastmcp</code> … raises <code>ModuleNotFoundError</code>”.<sup class="cite"><a href="https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md#fastmcp-renamed-to-mcpserver">[8]</a></sup> Both servers here import <code>mcp.server.fastmcp</code>. They work only because <code>uv.lock</code> pins 1.6.0. Running <code>uv lock --upgrade</code> would break them. Don't, for now.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Build the environment. From the repo root:
+<pre>cd ai
+uv sync
+ls .venv/bin</pre>
+  uv reads <code>.python-version</code>, finds or downloads Python 3.13, makes <code>.venv/</code> and installs the locked packages. In <code>.venv/bin</code> you'll see <code>python</code> and <code>mcp</code>, among others. <code>git status</code> shows nothing new: the venv is ignored.</li>
+  <li>Run the hello world two ways, still in <code>ai/</code>:
+<pre>uv run main.py
+.venv/bin/python main.py</pre>
+  Both print <code>Hello from ai!</code>. The second skips the lock-and-sync check and calls the venv's Python directly.</li>
+  <li><strong>Break it on purpose:</strong> predict what happens, then run <code>uv run server.py</code>. You'll get (wrapped here):
+<pre>error: No solution found when resolving script dependencies
+  cause: Because os was not found in the package
+  registry and you require os, we can conclude that
+  your requirements are unsatisfiable.</pre>
+  That's the metadata block, not your code. The servers start another way, through the <code>mcp</code> command: that's lesson 0002.</li>
+  <li><strong>Your turn:</strong> make a scratch copy and colour it, without touching <code>main.py</code>:
+<pre>cp main.py ../tmp/hello.py
+# edit ../tmp/hello.py so the print line reads:
+#   print("[bold magenta]Hello[/bold magenta] from ai!")
+uv run ../tmp/hello.py</pre>
+  The file lives outside <code>ai/</code>, but you ran <code>uv run</code> from inside it, so it still gets this project's <code>rich</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can say which file holds what you asked for, which holds what you got, and why <code>uv run main.py</code> works while <code>uv run server.py</code> doesn't.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="uv.lock records the exact resolved versions. Commit it; let uv write it.">
+    <legend>1. Which file should you commit but never edit by hand?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>.venv/</code>, the installed packages</label>
+    <label><input type="radio" name="q1" value="b"> <code>uv.lock</code>, the resolved versions</label>
+    <label><input type="radio" name="q1" value="c"> <code>.python-version</code>, the interpreter request</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="uv run locks and syncs the project, then runs your command with the venv's Python.">
+    <legend>2. What does <code>uv run main.py</code> do before it runs <code>main.py</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> Installs every package into system Python</label>
+    <label><input type="radio" name="q2" value="b"> Asks you to activate the venv</label>
+    <label><input type="radio" name="q2" value="c"> Locks and syncs the project environment</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The inline block makes uv build a separate environment for the script, and os isn't on PyPI.">
+    <legend>3. Why does <code>uv run server.py</code> fail when <code>uv run main.py</code> works?</legend>
+    <label><input type="radio" name="q3" value="a"> Its script block asks PyPI for os</label>
+    <label><input type="radio" name="q3" value="b"> Its imports need a newer Python version</label>
+    <label><input type="radio" name="q3" value="c"> Its tools need Claude Desktop running first</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="pyproject.toml allows anything from 1.6.0 up; uv.lock pins exactly 1.6.0, the last API these files work with.">
+    <legend>4. The SDK's newest release renamed <code>FastMCP</code>. What keeps <code>server.py</code> working here?</legend>
+    <label><input type="radio" name="q4" value="a"> The <code>.python-version</code> file pins Python 3.13</label>
+    <label><input type="radio" name="q4" value="b"> The <code>uv.lock</code> file pins mcp 1.6.0</label>
+    <label><input type="radio" name="q4" value="c"> Git keeps a copy of <code>.venv</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.astral.sh/uv/concepts/projects/layout/">uv: Project structure and files</a>. It's short; read all of it, then the “Automatic lock and sync” part of <a href="https://docs.astral.sh/uv/concepts/projects/sync/">Locking and syncing</a>.</p>
+<p>Keep the <a href="../reference/mcp-python.html">MCP in Python cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what would <code>uv run --locked main.py</code> do if I edited <code>pyproject.toml</code>?”, “why is <code>requests</code> a dependency if nothing imports it?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-tools-and-resources.html">Next: 0002 Tools and resources</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

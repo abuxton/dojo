@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Rust for puzzles</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Reference</div>
+  <h1>Rust for puzzles</h1>
+  <p class="lede">The Rust idioms and algorithms days 1 to 9 use, on one sheet, with a glossary. Each section names the lesson it comes from.</p>
+</header>
+
+<h2>Every day starts like this <small>(<a href="../lessons/0001-turn-the-dial.html">0001</a>)</small></h2>
+<pre>use std::error::Error;
+use std::fs;
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
+    let path = std::env::args().nth(1)    // [0] is the program name
+        .unwrap_or_else(|| "input.txt".to_string());  // default
+    let input = fs::read_to_string(path)?;   // Err returns from main
+    println!("{}", solve(&amp;input));
+    Ok(())                                   // exit code 0
+}</pre>
+<table>
+  <tr><th>Command (from <code>aoc25/dayN</code>)</th><th>Does</th></tr>
+  <tr><td><code>cargo test</code></td><td>Builds and runs every <code>#[test]</code></td></tr>
+  <tr><td><code>cargo test crlf</code></td><td>Runs only tests whose name contains <code>crlf</code></td></tr>
+  <tr><td><code>cargo run -- my_input.txt</code></td><td>Arguments after <code>--</code> go to your program</td></tr>
+  <tr><td><code>cargo run 2&gt;/dev/null</code></td><td>Hides <code>eprintln!</code> output (stderr)</td></tr>
+  <tr><td><code>cargo run --bin NAME</code></td><td>Picks a binary when there's more than one</td></tr>
+  <tr><td><code>cargo clippy --all-targets</code></td><td>Lint suggestions; read, then decide</td></tr>
+</table>
+<p>Scratch copies, from <code>aoc25/</code>: <code>cp -r dayN ../tmp/dayN-scratch</code>. Never edit the original.</p>
+
+<h2>Errors and <code>Option</code> <small>(<a href="../lessons/0001-turn-the-dial.html">0001</a>, <a href="../lessons/0002-count-each-id-once.html">0002</a>, <a href="../lessons/0005-merge-the-ranges.html">0005</a>)</small></h2>
+<table>
+  <tr><th>Write</th><th>Means</th></tr>
+  <tr><td><code>x?</code> on <code>Result</code></td><td><code>Ok(v)</code> → <code>v</code>; <code>Err(e)</code> → return it, converted with <code>From</code></td></tr>
+  <tr><td><code>x?</code> on <code>Option</code></td><td><code>Some(v)</code> → <code>v</code>; <code>None</code> → return <code>None</code>. Only in a function returning <code>Option</code></td></tr>
+  <tr><td><code>.map_err(|e| format!("line {n}: {e}"))?</code></td><td>Add context to an error, then pass it up</td></tr>
+  <tr><td><code>.ok_or("empty input")?</code></td><td>Turn a <code>None</code> into an error</td></tr>
+  <tr><td><code>.unwrap_or(d)</code> / <code>.unwrap_or_else(|| …)</code></td><td>Default value / default computed only when needed</td></tr>
+  <tr><td><code>.expect("bad coord")</code></td><td>Panic with a message: fine for puzzle input you trust</td></tr>
+</table>
+
+<h2>Numbers <small>(<a href="../lessons/0001-turn-the-dial.html">0001</a>, <a href="../lessons/0002-count-each-id-once.html">0002</a>, <a href="../lessons/0004-grids-and-neighbours.html">0004</a>)</small></h2>
+<table>
+  <tr><th>Write</th><th>Gives</th></tr>
+  <tr><td><code>(-7i64).rem_euclid(4)</code></td><td><code>1</code>: never negative. <code>-7 % 4</code> is <code>-3</code></td></tr>
+  <tr><td><code>a.checked_mul(b)</code></td><td><code>None</code> on overflow</td></tr>
+  <tr><td><code>a.saturating_add(b)</code></td><td>Sticks at the type's maximum</td></tr>
+  <tr><td><code>a.abs_diff(b)</code></td><td>Unsigned difference, never overflows</td></tr>
+  <tr><td><code>r as isize + dr</code></td><td>Signed maths for offsets; check bounds before <code>as usize</code></td></tr>
+  <tr><td><code>c as u8 - b'0'</code></td><td>Digit character → its value</td></tr>
+</table>
+<p>Overflow panics in debug builds and wraps silently in <code>--release</code>. Use <code>u64</code> or <code>u128</code> for puzzle sums.</p>
+
+<h2>Iterators <small>(<a href="../lessons/0003-pick-the-biggest-digits.html">0003</a>)</small></h2>
+<pre>input.lines()                 // \n or \r\n
+    .map(str::trim)
+    .filter(|l| !l.is_empty())
+    .map(|l| score(l))
+    .sum::&lt;u64&gt;()             // nothing runs until a consumer like this</pre>
+<table>
+  <tr><th>Adapter (lazy)</th><th>Consumer (runs it)</th></tr>
+  <tr><td><code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>rev</code>, <code>skip</code></td><td><code>collect</code>, <code>sum</code>, <code>product</code>, <code>count</code>, <code>max</code>, <code>fold</code></td></tr>
+  <tr><td></td><td><code>any</code>, <code>all</code>, <code>position</code>, <code>find_map</code>, <code>nth</code></td></tr>
+</table>
+
+<h2>Strings and grids <small>(<a href="../lessons/0004-grids-and-neighbours.html">0004</a>, <a href="../lessons/0006-read-the-columns.html">0006</a>, <a href="../lessons/0009-inside-the-polygon.html">0009</a>)</small></h2>
+<pre>let grid: Vec&lt;Vec&lt;u8&gt;&gt; = input.lines()
+    .map(|l| { let mut v = l.as_bytes().to_vec(); v.resize(w, b' '); v })
+    .collect();                      // grid[row][col], every cell exists
+
+let (x, y) = line.split_once(',').unwrap();
+if let Some(rest) = arg.strip_prefix("input=") { … }</pre>
+<p><code>str::len</code> counts bytes. <code>chars().nth(i)</code> walks from the start every call. <code>v[i]</code> panics out of range; <code>v.get(i)</code> gives <code>None</code>.</p>
+
+<h2>Collections <small>(<a href="../lessons/0002-count-each-id-once.html">0002</a>, <a href="../lessons/0007-follow-the-beams.html">0007</a>, <a href="../lessons/0008-join-the-circuits.html">0008</a>)</small></h2>
+<table>
+  <tr><th>Type</th><th>Use for</th><th>Key calls</th></tr>
+  <tr><td><code>Vec&lt;T&gt;</code></td><td>Lists, grids</td><td><code>vec![0; n]</code>, <code>push</code>, <code>sort_by_key</code>, <code>resize</code></td></tr>
+  <tr><td><code>HashSet&lt;T&gt;</code></td><td>Seen-before, no duplicates</td><td><code>insert</code> → <code>bool</code> (true if new), <code>contains</code></td></tr>
+  <tr><td><code>VecDeque&lt;T&gt;</code></td><td>Queues (breadth-first search)</td><td><code>push_back</code>, <code>pop_front</code> → <code>Option</code></td></tr>
+</table>
+<p>Your own type in a <code>HashSet</code>: <code>#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]</code>. Largest first: <code>v.sort_by_key(|s| Reverse(*s))</code>.</p>
+
+<h2>Structs and crates <small>(<a href="../lessons/0007-follow-the-beams.html">0007</a>, <a href="../lessons/0008-join-the-circuits.html">0008</a>)</small></h2>
+<pre>// src/lib.rs                       // src/main.rs
+mod part1;      // loads part1.rs   use day8::{solve_part1, solve_part2};
+mod shared;                         // by package name, never `mod lib;`
+pub use part1::solve_part1;
+
+pub struct Dsu { p: Vec&lt;usize&gt; }    // private fields
+impl Dsu {
+    pub fn new(n: usize) -&gt; Self { Self { p: (0..n).collect() } }
+    pub fn find(&amp;mut self, x: usize) -&gt; usize { … }   // &amp;mut self: changes it
+}</pre>
+<p>Tests live beside the code: <code>#[cfg(test)] mod tests { use super::*; #[test] fn name() { assert_eq!(got, want); } }</code></p>
+
+<h2>Algorithms by day</h2>
+<table>
+  <tr><th>Day</th><th>Idea</th><th>In one line</th></tr>
+  <tr><td>1</td><td>Modular arithmetic</td><td>Count passes with a formula: first hit, then one per full lap</td></tr>
+  <tr><td>2</td><td>Generate, don't search; deduplicate</td><td>Repeated block = block × multiplier; a set (or Möbius) stops double counts</td></tr>
+  <tr><td>3</td><td>Greedy choice</td><td>Take the biggest digit that still leaves enough after it</td></tr>
+  <tr><td>4</td><td>Neighbours, fixed point</td><td>Find all changes, then apply; repeat until none</td></tr>
+  <tr><td>5</td><td>Interval merging</td><td>Sort by start, sweep, stretch or start anew</td></tr>
+  <tr><td>6</td><td>Transpose by index</td><td>Pad rows to a rectangle, then read columns</td></tr>
+  <tr><td>7</td><td>Breadth-first search; counting paths</td><td>Queue + seen set; add up ways where paths meet</td></tr>
+  <tr><td>8</td><td>Union-find; Kruskal</td><td>Join closest pairs first; path compression + union by size</td></tr>
+  <tr><td>9</td><td>Point in polygon</td><td>Odd crossings = inside; also check no edge cuts the rectangle</td></tr>
+</table>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Adapter</dt><dd>An iterator method that returns a new, lazy iterator (<code>map</code>, <code>filter</code>).</dd>
+  <dt>Associated function</dt><dd>A function in an <code>impl</code> block. One without <code>self</code>, such as <code>new</code>, is called as <code>Type::new()</code>.</dd>
+  <dt>Binary crate / library crate</dt><dd><code>src/main.rs</code> builds a program; <code>src/lib.rs</code> builds a library that the program uses by the package name.</dd>
+  <dt>Breadth-first search (BFS)</dt><dd>Explore from a start, nearest first, using a queue and a set of places already seen.</dd>
+  <dt>Closure</dt><dd>An anonymous function, <code>|x| x + 1</code>, that can use variables from where it's written.</dd>
+  <dt>Consumer</dt><dd>An iterator method that runs the pipeline and returns a value (<code>collect</code>, <code>sum</code>).</dd>
+  <dt>Derive</dt><dd><code>#[derive(…)]</code>: let the compiler write a trait implementation, such as <code>Hash</code> or <code>Copy</code>.</dd>
+  <dt>Disjoint-set (union-find)</dt><dd>A structure of non-overlapping groups with <code>find</code> (which group?) and <code>union</code> (join two).</dd>
+  <dt>Edge case</dt><dd>An input at a boundary (empty, one item, on the edge, Windows line endings) that the example often lacks.</dd>
+  <dt>Fixed point</dt><dd>The state where applying the step again changes nothing.</dd>
+  <dt>Greedy</dt><dd>Make the best-looking choice now and never revisit it. Correct only when you can argue it can't miss.</dd>
+  <dt>Kruskal's algorithm</dt><dd>Sort connections by length and add each one that joins two different groups.</dd>
+  <dt>Lint</dt><dd>A compiler or Clippy warning about code that compiles but may be wrong or clumsy.</dd>
+  <dt>Module</dt><dd>A named part of a crate. <code>mod x;</code> loads <code>x.rs</code> once; other files reach it by path.</dd>
+  <dt>Off-by-one</dt><dd>A count, index or range that's one too big or too small, such as a missing <code>+ 1</code> on an inclusive range.</dd>
+  <dt>Overflow</dt><dd>A result too big for its integer type. Panics in debug, wraps in release unless you use <code>checked_</code> or <code>saturating_</code>.</dd>
+  <dt>Path compression</dt><dd>In union-find, pointing every item on a <code>find</code> path straight at the top. Speed only.</dd>
+  <dt>Ray casting</dt><dd>Point-in-polygon test: count edge crossings along a ray; odd means inside.</dd>
+  <dt>Re-export</dt><dd><code>pub use</code>: make an item available from this module, as if defined here.</dd>
+  <dt>Scratch copy</dt><dd>A copy of a day under the repo's <code>tmp/</code>, for experiments, so the original stays as written.</dd>
+</dl>
+
+<p>Sources: <a href="https://doc.rust-lang.org/book/">The Rust Book</a>, <a href="https://doc.rust-lang.org/std/">the standard library docs</a>, <a href="https://doc.rust-lang.org/cargo/reference/cargo-targets.html">the Cargo Book</a>, and the entries in <a href="../RESOURCES.md">RESOURCES.md</a>. Back to <a href="../README.md">the course</a> or <a href="../../index.html">all courses</a>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Describe data with interfaces</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0005 · about 15 minutes</div>
+  <h1>Describe data with interfaces</h1>
+  <p class="lede">Give your data a named shape, so every object and every function that takes one is checked against it.</p>
+</header>
+
+<p><strong>Mission link:</strong> the JSON your server returns is data with a shape: a lab has an <code>id</code>, a <code>title</code> and a <code>path</code>. Naming that shape once lets the checker hold every route to it.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0003-typed-functions.html">0003</a>, <a href="0004-loops-and-array-methods.html">0004</a>.)</p>
+<ol>
+  <li>What does <code>reduce</code> do on an empty array with no starting value?</li>
+  <li>Inside a function, what's the type of a parameter with a default, <code>times: number = 3</code>?</li>
+  <li>On an array, what does <code>for...in</code> give you that <code>for...of</code> doesn't?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab05-interfaces-objects/interfaces.ts"><code>lab05-interfaces-objects/interfaces.ts</code></a> and its <a href="../lab05-interfaces-objects/README.md">lab README</a>.</p>
+<pre>interface User {
+  id: number;
+  name: string;
+  email: string;
+  role?: string; // optional property
+}
+
+function printUser(user: User): void {
+  const role = user.role ?? "member";
+  console.log(`  ${user.name} &lt;${user.email}&gt; — ${role}`);
+}
+
+interface AdminUser extends User {
+  permissions: string[];
+}
+
+interface Config {
+  readonly apiUrl: string;
+  timeout: number;
+}</pre>
+
+<h2>The idea</h2>
+<h3>A named shape</h3>
+<p>An <code>interface</code> names an object type. Assign an object to a <code>User</code> and the checker wants every required property, of the right type. In an object literal it also refuses properties the interface doesn't list.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html">[1]</a></sup> TypeScript is <em>structural</em>: “if two objects have the same shape, they are considered to be of the same type.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html">[1]</a></sup></p>
+
+<h3>Optional, with a fallback</h3>
+<p><code>role?</code> marks the property optional, and “when you <em>read</em> from an optional property, you’ll have to check for <code>undefined</code> before using it.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[2]</a></sup> <code>printUser</code> does that with <code>??</code>, which “returns its right-hand side operand when its left-hand side operand is null or undefined”. <code>||</code> would also replace <em>any</em> falsy value, such as <code>""</code>.<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing">[3]</a></sup></p>
+
+<h3><code>extends</code> and <code>readonly</code></h3>
+<p>“The <code>extends</code> keyword on an <code>interface</code> allows us to effectively copy members from other named types, and add whatever new members we want.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">[4]</a></sup> A <code>readonly</code> property “can’t be written to during type-checking”, but “it won’t change any behavior at runtime”.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">[4]</a></sup> Lesson 0001 again: types vanish when the code runs.</p>
+
+<h3><code>interface</code> or <code>type</code>?</h3>
+<p>The lab's <code>Point</code> is a <code>type</code> alias. The two are “very similar”; the key difference is that “a type cannot be re-opened to add new properties vs an interface which is always extendable.” The handbook's rule of thumb: “use <code>interface</code> until you need to use features from <code>type</code>.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[2]</a></sup></p>
+
+<div class="note"><strong>Stale link in the lab README:</strong> its “TypeScript Handbook — Interfaces” link goes to <code>handbook/interfaces.html</code>, which now carries a “This page has been deprecated” banner pointing to <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">Object Types</a>. Read that one instead.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>typescript/</code>, run the lab:
+<pre>npx ts-node lab05-interfaces-objects/interfaces.ts</pre>
+  Bob prints as <code>member</code>: he has no <code>role</code>, so <code>??</code> stepped in.</li>
+  <li><strong>Break it on purpose,</strong> in a scratch copy:
+<pre>mkdir -p tmp
+cp lab05-interfaces-objects/interfaces.ts tmp/interfaces.ts
+echo 'export {};' &gt;&gt; tmp/interfaces.ts</pre>
+  Add these lines, predict each error, then run <code>npx tsc --noEmit -p .</code>:
+<pre>const broken: User = { id: 4, name: "Dave" };
+const extra: User = {
+  id: 5, name: "Eve", email: "e@example.com", admin: true,
+};
+config.apiUrl = "x";</pre>
+  Expect <code>TS2741</code> (<code>'email'</code> is missing), <code>TS2353</code> (<code>'admin'</code> does not exist in type <code>'User'</code>) and <code>TS2540</code> (<code>'apiUrl'</code> is read-only).</li>
+  <li><strong>Your turn:</strong> delete those lines. Add a user whose <code>role</code> is <code>""</code> and pass it to <code>printUser</code>: the role prints empty, because <code>""</code> isn't <code>undefined</code>. Print <code>dan.role || "member"</code> to see the difference. Then write the README's <code>Product</code> interface and <code>totalPrice</code> function, and give <code>Product</code> a <code>readonly sku: string</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can name the shape of your data with an interface, extend it, and know that <code>readonly</code> and optional properties are checked, not enforced at runtime.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="?? only falls back on null or undefined. An empty string is kept.">
+    <legend>1. <code>user.role</code> is <code>""</code>. What does <code>user.role ?? "member"</code> give?</legend>
+    <label><input type="radio" name="q1" value="a"> The fallback string <code>"member"</code></label>
+    <label><input type="radio" name="q1" value="b"> The empty string <code>""</code></label>
+    <label><input type="radio" name="q1" value="c"> The value <code>undefined</code> itself</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="readonly is erased with the other types. Only the checker enforces it.">
+    <legend>2. When is a <code>readonly</code> property protected?</legend>
+    <label><input type="radio" name="q2" value="a"> Only while the checker runs</label>
+    <label><input type="radio" name="q2" value="b"> Only while the program runs</label>
+    <label><input type="radio" name="q2" value="c"> Both while checking and running</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="An interface can be declared again to add members; a type alias can't be re-opened.">
+    <legend>3. Which can an <code>interface</code> do that a <code>type</code> alias can't?</legend>
+    <label><input type="radio" name="q3" value="a"> Describe the shape of an object</label>
+    <label><input type="radio" name="q3" value="b"> Mark one of its properties optional</label>
+    <label><input type="radio" name="q3" value="c"> Be re-opened to add new properties</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.typescriptlang.org/docs/handbook/2/objects.html">TypeScript Handbook: Object Types</a>. Read “Property Modifiers” and “Extending Types”.</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does TypeScript reject an extra property in an object literal but accept it from a variable?”, or “how would I make every property of <code>User</code> read-only at once?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0004-loops-and-array-methods.html">Previous: 0004</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0006-serve-typed-routes.html">Next: 0006 Serve typed routes</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

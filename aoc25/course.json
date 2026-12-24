@@ -1,0 +1,40 @@
+{
+  "title": "Advent of Code 2025 in Rust",
+  "subject": "Puzzles",
+  "summary": "Days 1 to 9 of Advent of Code 2025, solved in Rust with AI help, taught back one Rust idea and one algorithm per day.",
+  "mission": "Read, test and fix Rust myself, and judge the Rust an AI assistant writes, using my Advent of Code solutions as the practice ground.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Turn the dial: remainders and Result", "file": "lessons/0001-turn-the-dial.html",
+     "summary": "Day 1: main returning Result, ?, env::args, match, rem_euclid, counting laps with a formula",
+     "code": ["day1/src/main.rs", "day1/Cargo.toml"]},
+    {"id": "0002", "title": "Count each ID once: HashSet and overflow", "file": "lessons/0002-count-each-id-once.html",
+     "summary": "Day 2: HashSet::insert, checked_mul, ? on Option, u128, generating repeats, src/bin",
+     "code": ["day2/src/main.rs", "day2/src/main_hashset.rs", "day2/Cargo.toml"]},
+    {"id": "0003", "title": "Pick the biggest digits: iterator chains and greedy choice", "file": "lessons/0003-pick-the-biggest-digits.html",
+     "summary": "Day 3: lazy iterators, closures, byte literals, the greedy window",
+     "code": ["day3/src/main.rs", "day3/Cargo.toml"]},
+    {"id": "0004", "title": "Grids and neighbours", "file": "lessons/0004-grids-and-neighbours.html",
+     "summary": "Day 4: Vec<Vec<char>>, usize and isize, bounds checks, find-then-change fixed point",
+     "code": ["day4/src/main.rs", "day4/Cargo.toml"]},
+    {"id": "0005", "title": "Merge the ranges: sort, sweep and useful errors", "file": "lessons/0005-merge-the-ranges.html",
+     "summary": "Day 5: map_err, ? and From, tuples, sort_by_key, interval merging",
+     "code": ["day5/src/main.rs", "day5/Cargo.toml"]},
+    {"id": "0006", "title": "Read the columns: strings, bytes and padding", "file": "lessons/0006-read-the-columns.html",
+     "summary": "Day 6: str length in bytes, chars().nth, as_bytes, format! width, eprintln!, transposing",
+     "code": ["day6/src/main.rs", "day6/Cargo.toml"]},
+    {"id": "0007", "title": "Follow the beams: VecDeque, counting paths, and lib.rs", "file": "lessons/0007-follow-the-beams.html",
+     "summary": "Day 7: VecDeque, seen sets, find_map, lib.rs versus mod lib, breadth-first search, counting ways",
+     "code": ["day7/src/lib.rs", "day7/src/main.rs", "day7/Cargo.toml"]},
+    {"id": "0008", "title": "Join the circuits: a struct with methods, and union-find", "file": "lessons/0008-join-the-circuits.html",
+     "summary": "Day 8: impl, &mut self, private fields, modules and pub use, Reverse, union-find, Kruskal",
+     "code": ["day8/src/lib.rs", "day8/src/main.rs", "day8/src/part1.rs", "day8/src/part2.rs", "day8/src/shared.rs", "day8/Cargo.toml"]},
+    {"id": "0009", "title": "Inside the polygon: derived traits and geometry tests", "file": "lessons/0009-inside-the-polygon.html",
+     "summary": "Day 9: derive Hash and Eq, Copy, split_once, strip_prefix, ray casting, edge-case tests",
+     "code": ["day9/src/lib.rs", "day9/src/main.rs", "day9/src/part1.rs", "day9/src/part2.rs", "day9/src/shared.rs", "day9/Cargo.toml"]}
+  ],
+  "reference": [
+    {"title": "Rust for puzzles (cheat sheet and glossary)", "file": "reference/rust-aoc-cheatsheet.html"}
+  ]
+}

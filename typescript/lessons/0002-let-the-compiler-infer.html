@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Let the compiler infer, then narrow</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0002 · about 15 minutes</div>
+  <h1>Let the compiler infer, then narrow</h1>
+  <p class="lede">Know when you need to write a type, and how to make a union or an <code>unknown</code> safe to use.</p>
+</header>
+
+<p><strong>Mission link:</strong> catching mistakes early doesn't mean annotating everything. You annotate where TypeScript can't work it out, and you check a value's type where it could be several things. Real data, such as a request to your Lab 06 server, is exactly that sort of value.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head before you scroll. (<a href="0001-run-it-and-know-who-checked-it.html">Lesson 0001</a>.)</p>
+<ol>
+  <li>Which of <code>ts-node</code>, <code>node</code> and <code>tsc --noEmit</code> runs code without checking its types?</li>
+  <li>What does <code>: string</code> do to the program once it's running?</li>
+  <li>Why did your scratch copy need <code>export {};</code>?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab02-types-variables/types.ts"><code>lab02-types-variables/types.ts</code></a> and its <a href="../lab02-types-variables/README.md">lab README</a>.</p>
+<pre>const city = "London"; // TypeScript infers: string
+
+let id: string | number = "abc-123";
+id = 42;
+
+const userInput: unknown = "some value from an API";
+if (typeof userInput === "string") {
+  console.log("User input length:", userInput.length);
+}</pre>
+
+<h2>The idea</h2>
+<h3>Inference: annotate less</h3>
+<p>“Wherever possible, TypeScript tries to automatically <em>infer</em> the types in your code. For example, the type of a variable is inferred based on the type of its initializer.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[1]</a></sup> So <code>const city = "London"</code> needs no annotation. You write one when there's no initialiser, or when you want a wider type than the value suggests, as with <code>id</code>.</p>
+<div class="note"><strong>A small correction to the comment:</strong> a <code>const</code> can only ever hold one value, so TypeScript gives <code>city</code> the <em>literal type</em> <code>"London"</code>, not <code>string</code>. A <code>let</code> would be <code>string</code>.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[1]</a></sup> Hover over <code>city</code> in an editor to see it. The lab README's hover tip says <code>const name: string</code>; you'll see <code>"Alice"</code>.</div>
+
+<h3>Unions, and narrowing them</h3>
+<p>“A union type is a type formed from two or more other types, representing values that may be <em>any one</em> of those types.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[1]</a></sup> You may only do with a union what's allowed for <em>every</em> member, unless you <strong>narrow</strong> it: TypeScript reads checks “(called <em>type guards</em>) and assignments, and the process of refining types to more specific types than declared is called <em>narrowing</em>.”<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">[2]</a></sup> After <code>id = 42</code>, TypeScript knows <code>id</code> is a number, so <code>id.toUpperCase()</code> there is an error.</p>
+
+<h3><code>unknown</code> vs <code>any</code></h3>
+<p><code>any</code> switches checking off for that value.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">[1]</a></sup> <code>unknown</code> “represents <em>any</em> value. This is similar to the <code>any</code> type, but is safer because it’s not legal to do anything with an <code>unknown</code> value”.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">[3]</a></sup> The <code>typeof userInput === "string"</code> check is the type guard that makes <code>.length</code> legal inside the <code>if</code>. <code>typeof</code> returns one of eight strings, among them <code>"string"</code>, <code>"number"</code>, <code>"boolean"</code>, <code>"object"</code> and <code>"undefined"</code>.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">[2]</a></sup></p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>typescript/</code>, run the lab:
+<pre>npx ts-node lab02-types-variables/types.ts</pre>
+  The last line is <code>User input length: 22</code>.</li>
+  <li><strong>Spot the stale line:</strong> the lab README's expected output says <code>16</code>. Count the characters in <code>"some value from an API"</code>. Output you're told to expect can be wrong; the program is the evidence.</li>
+  <li><strong>Break it on purpose,</strong> in a scratch copy:
+<pre>mkdir -p tmp
+cp lab02-types-variables/types.ts tmp/types.ts
+echo 'export {};' >> tmp/types.ts</pre>
+  In <code>tmp/types.ts</code>, add <code>console.log(userInput.length);</code> <em>outside</em> the <code>if</code>. Predict the error, then run <code>npx ts-node tmp/types.ts</code>. You should see <code>TS18046: 'userInput' is of type 'unknown'</code>.</li>
+  <li>Remove that line. Under <code>id = 42;</code> add <code>id.toUpperCase();</code> and run again: <code>TS2339: Property 'toUpperCase' does not exist on type 'number'</code>. The assignment narrowed <code>id</code>.</li>
+  <li><strong>Your turn:</strong> replace that line with a function that accepts either member of the union and narrows it:
+<pre>function describe(value: string | number): string {
+  if (typeof value === "string") return value.toUpperCase();
+  return value.toFixed(1);
+}
+console.log(describe("abc"), describe(id));</pre>
+  It prints <code>ABC 42.0</code>. Then change <code>unknown</code> to <code>any</code> on <code>userInput</code>, and add <code>console.log(userInput.length);</code> outside the <code>if</code>: no error at all. That silence is what <code>any</code> costs you.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can leave obvious types to inference, and narrow a union or an <code>unknown</code> with a <code>typeof</code> check before you use it.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="A const can only hold one value, so it gets the literal type.">
+    <legend>1. What type does TypeScript infer for <code>const city = "London"</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> The general type <code>string</code></label>
+    <label><input type="radio" name="q1" value="b"> The loose type <code>any</code></label>
+    <label><input type="radio" name="q1" value="c"> The literal type <code>"London"</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="You can't use an unknown value until a check narrows it.">
+    <legend>2. Why is <code>unknown</code> safer than <code>any</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> You must narrow it before use</label>
+    <label><input type="radio" name="q2" value="b"> It is checked again at runtime</label>
+    <label><input type="radio" name="q2" value="c"> It can only ever hold strings</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Assignment narrows: after id = 42 TypeScript treats id as a number.">
+    <legend>3. <code>let id: string | number = "abc"; id = 42; id.toUpperCase();</code> What does the checker say?</legend>
+    <label><input type="radio" name="q3" value="a"> Nothing, because strings are allowed here</label>
+    <label><input type="radio" name="q3" value="b"> Error, because id is now number</label>
+    <label><input type="radio" name="q3" value="c"> Error, because unions always need casting</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html">TypeScript Handbook: Everyday Types</a>. Read “Type Annotations on Variables”, “Union Types” and “Literal Types”. Then the first screen of <a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html">Narrowing</a>.</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between <code>typeof</code> in JavaScript and in a TypeScript type?”, or “when would I really want a literal type?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-run-it-and-know-who-checked-it.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-typed-functions.html">Next: 0003 Typed functions</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

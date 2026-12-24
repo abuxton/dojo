@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 · Read the columns: strings, bytes and padding</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0006 · Day 6 · about 15 minutes</div>
+  <h1>Read the columns: strings, bytes and padding</h1>
+  <p class="lede">Turn ragged lines of text into a rectangle of bytes, so you can read it down the columns as easily as across the rows.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 6 took four commits to settle: “refacort part 2”, “refactor fail attempt”, “refactro with errors”, “finalized”. Text layout puzzles punish a fuzzy idea of what a Rust string is. Get that idea sharp and the refactor gets easy. The puzzle is <a href="https://adventofcode.com/2025/day/6">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: why must day 5 sort its ranges before merging? What does <code>?</code> do to a <code>String</code> error in a function that returns <code>Box&lt;dyn Error&gt;</code>? And from <a href="0004-grids-and-neighbours.html">lesson 0004</a>: what happens if you index one past the end of a <code>Vec</code>? Check against <a href="0005-merge-the-ranges.html">lesson 0005</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day6/src/main.rs"><code>day6/src/main.rs</code></a>. Part 2 pads every line into a grid of bytes:</p>
+<pre>let grid: Vec&lt;Vec&lt;u8&gt;&gt; = lines
+    .iter()
+    .map(|l| {
+        let mut v = l.as_bytes().to_vec();
+        v.resize(max_width, b' ');
+        v
+    })
+    .collect();</pre>
+<p>Part 1 does the same job with strings, and checks a column like this:</p>
+<pre>let is_empty_col = lines.iter().all(|l| {
+    col &gt;= l.len() || l.chars().nth(col) == Some(' ')
+});</pre>
+
+<h2>The Rust idea: a string is bytes, read as UTF-8</h2>
+<ul>
+  <li><strong>Length is in bytes:</strong> <code>str::len</code> “is in bytes, not <code>char</code>s or graphemes”; the docs' example is <code>"ƒoo"</code>, 4 bytes but 3 <code>char</code>s.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.str.html">[1]</a></sup> For a puzzle made of ASCII the two agree, which is why both parts work.</li>
+  <li><strong><code>chars()</code> is an iterator</strong> over <code>char</code>s.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.str.html">[1]</a></sup> So <code>l.chars().nth(col)</code> starts at the beginning of the line and steps forward <code>col</code> times, on every call. Inside a loop over columns, that's slow work done again and again.</li>
+  <li><strong><code>as_bytes()</code></strong> “converts a string slice to a byte slice”.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.str.html">[1]</a></sup> A <code>Vec&lt;u8&gt;</code> row can be indexed directly with <code>row[col]</code>, at once. Part 2 compares against byte literals such as <code>b' '</code> and <code>b'+'</code>.</li>
+  <li><strong>Padding:</strong> part 1 pads with <code>format!("{:&lt;width$}", l, width = max_width)</code>: <code>&lt;</code> left-aligns, and <code>width$</code> takes the width from a named argument.<sup class="cite"><a href="https://doc.rust-lang.org/std/fmt/index.html">[2]</a></sup> Part 2 pads with <code>v.resize(max_width, b' ')</code>. Same idea, fewer steps.</li>
+  <li><strong>Debug output on stderr:</strong> the <code>eprintln!</code> lines write to standard error, so <code>&gt;</code> redirects only the answers and the trace stays on screen.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch12-06-writing-to-stderr-instead-of-stdout.html">[3]</a></sup></li>
+</ul>
+
+<h2>The algorithm idea: transpose by index</h2>
+<p>Pad every row to the same width and the text becomes a rectangle: every <code>grid[row][col]</code> exists. Then reading a column is just a loop over rows with <code>col</code> fixed. Part 2 finds each operator in the bottom row, widens left and right until it meets an all-blank column, and reads each column top to bottom as one number. No string slicing, no <code>nth</code>.</p>
+
+<div class="note"><strong>The refactor lesson:</strong> part 1 still uses the first approach (strings, <code>nth</code>, slicing with <code>&amp;l[start_col..end_col]</code>); part 2 uses bytes. Clippy flags three “loop variable is only used to index” warnings across them. Both parts pass, so you could now refactor part 1 to the byte grid one step at a time, running <code>cargo test</code> after each. That's the habit the four commits were groping towards.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it, then hide the trace:
+<pre>cd aoc25/day6
+cargo test
+cargo run
+cargo run 2&gt;/dev/null</pre>
+  Nine tests pass. The first run shows every problem and running total; the last shows only the two answers, because <code>2&gt;/dev/null</code> throws standard error away.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day6 ../tmp/day6-scratch &amp;&amp; cd ../tmp/day6-scratch</code>. In <code>solve_part2</code>, comment out <code>v.resize(max_width, b' ');</code>. Predict which tests fail, and why. Run <code>cargo test</code>: the part 2 example test panics with “index out of bounds”, because a shorter row no longer reaches the last column.</li>
+  <li><strong>Your turn:</strong> put the line back, and add a test with ragged lines:
+<pre>#[test]
+fn ragged() { assert_eq!(solve_part1("1 2\n3\n* +").unwrap(), 5); }</pre>
+  Before you run it, explain why the answer is 5. (1 × 3, plus 2 on its own.)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can turn text into a padded byte grid and read it in any direction, and you know when <code>chars().nth</code> is the slow way round.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="len counts bytes; ƒ takes two bytes in UTF-8, so the answer is 4.">
+    <legend>1. What does <code>"ƒoo".len()</code> return?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>2</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>3</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>4</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="chars() is an iterator, so nth has to step through every char before col each time.">
+    <legend>2. Why is <code>l.chars().nth(col)</code> slow inside a loop over columns?</legend>
+    <label><input type="radio" name="q2" value="a"> It walks from the start each call</label>
+    <label><input type="radio" name="q2" value="b"> It copies the whole line every time</label>
+    <label><input type="radio" name="q2" value="c"> It sorts the characters before it looks</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="eprintln! writes to standard error; > only redirects standard output.">
+    <legend>3. You run <code>cargo run &gt; answers.txt</code>. Where do the <code>eprintln!</code> lines go?</legend>
+    <label><input type="radio" name="q3" value="a"> Into the file, after the answers</label>
+    <label><input type="radio" name="q3" value="b"> Onto the screen, not the file</label>
+    <label><input type="radio" name="q3" value="c"> Nowhere, as they are thrown away</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/std/primitive.str.html">The standard library's <code>str</code> page</a>. Read the top section, then the entries for <code>len</code>, <code>chars</code> and <code>as_bytes</code>.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “refactor <code>solve_part1</code> to use the byte grid, one small step at a time, running tests between”, or “what's the difference between <code>String</code> and <code>&amp;str</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0005-merge-the-ranges.html">Previous: 0005</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0007-follow-the-beams.html">Next: 0007 Follow the beams</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

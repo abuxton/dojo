@@ -1,0 +1,19 @@
+{
+  "title": "Rust: small network tools",
+  "subject": "Languages",
+  "summary": "Cargo, a single-threaded web server from the Rust Book, and a rootless ping with socket2 and unit tests.",
+  "mission": "Write small, dependable network tools in Rust from the standard library up, and understand the code well enough to judge what an AI assistant suggests.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Cargo and your first binary", "file": "lessons/0001-cargo-and-your-first-binary.html",
+     "summary": "Cargo.toml, build, run, check, target/, Cargo.lock, cargo-make", "code": ["hello_world/Cargo.toml", "hello_world/src/main.rs", "Makefile.toml", ".gitignore"]},
+    {"id": "0002", "title": "A web server from the standard library", "file": "lessons/0002-a-web-server-from-std.html",
+     "summary": "TcpListener, reading a request, writing a response, expect vs unwrap", "code": ["host/Cargo.toml", "host/src/main.rs", "host/hello.html", ".github/README.md", ".github/instructions/rust/rust.instructions.md", ".github/instructions/rust/linthunter.instructions.md", ".github/instructions/rust/pest.instructions.md", ".github/instructions/rust/ron.instructions.md", ".github/instructions/general/debug.instructions.md", ".github/instructions/general/syntaxhunter.instructions.md", ".github/ISSUE_TEMPLATE/new-general-purpose-instruction.md", ".github/ISSUE_TEMPLATE/new-rust-specific-instruction.md", ".github/ISSUE_TEMPLATE/new-workflow-instruction.md"]},
+    {"id": "0003", "title": "Ping: bytes, checksums and tests", "file": "lessons/0003-ping-bytes-checksums-and-tests.html",
+     "summary": "ICMP Echo by hand, socket2, ?, cfg(target_os), unit tests", "code": ["ping/Cargo.toml", "ping/src/main.rs"]}
+  ],
+  "reference": [
+    {"title": "Rust tools and std networking", "file": "reference/rust-tools-and-std.html"}
+  ]
+}

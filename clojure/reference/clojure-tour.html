@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Clojure tour cheat sheet</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Clojure · Reference</div>
+  <h1>Clojure tour cheat sheet</h1>
+  <p class="lede">Every section of <code>test.clj</code> on one sheet, with the tour's mistakes corrected.</p>
+</header>
+
+<h2>Running Clojure</h2>
+<pre>brew trust clojure/tools             # macOS, once; needs Java
+brew install clojure/tools/clojure
+clj                          # REPL; prompt user=&gt;, Ctrl+D to leave
+clojure -M -e '(+ 1 1)'      # one expression
+clojure -M script.clj        # a whole file</pre>
+<p><code>clj</code> = <code>clojure</code> + <code>rlwrap</code> line editing. At the REPL: <code>(doc map)</code>, <code>(apropos "split")</code>, <code>(source inc)</code>. Sources: <a href="https://clojure.org/guides/install_clojure">install</a>, <a href="https://clojure.org/reference/clojure_cli">CLI</a>, <a href="https://clojure.org/guides/learn/syntax">syntax</a>.</p>
+
+<h2>Forms and types <span>(lesson 0001)</span></h2>
+<table>
+  <tr><th>Write</th><th>Get</th><th>Note</th></tr>
+  <tr><td><code>(f a b)</code></td><td>call <code>f</code> with <code>a</code>, <code>b</code></td><td>first element is function position</td></tr>
+  <tr><td><code>1</code> / <code>1.5</code></td><td><code>java.lang.Long</code> / <code>Double</code></td><td>Longs when in range</td></tr>
+  <tr><td><code>"s"</code>, <code>:k</code>, <code>nil</code>, <code>true</code></td><td>String, Keyword, nil, Boolean</td><td>evaluate to themselves</td></tr>
+  <tr><td><code>'(+ 1 2)</code></td><td>the list <code>(+ 1 2)</code></td><td><code>'x</code> is <code>(quote x)</code></td></tr>
+  <tr><td><code>(eval '(+ 1 2))</code></td><td><code>3</code></td><td>data run as code</td></tr>
+</table>
+
+<h2>Collections and seqs <span>(lesson 0002)</span></h2>
+<table>
+  <tr><th>Form</th><th>Result</th></tr>
+  <tr><td><code>(conj [1 2 3] 4)</code></td><td><code>[1 2 3 4]</code>: vectors grow at the end</td></tr>
+  <tr><td><code>(conj '(1 2 3) 4)</code></td><td><code>(4 1 2 3)</code>: lists grow at the front</td></tr>
+  <tr><td><code>(cons 4 [1 2 3])</code></td><td><code>(4 1 2 3)</code>: always a seq</td></tr>
+  <tr><td><code>(concat [1 2] '(3 4))</code></td><td><code>(1 2 3 4)</code></td></tr>
+  <tr><td><code>(map inc [1 2 3])</code></td><td><code>(2 3 4)</code></td></tr>
+  <tr><td><code>(filter even? [1 2 3])</code></td><td><code>(2)</code></td></tr>
+  <tr><td><code>(reduce + [1 2 3 4])</code></td><td><code>10</code></td></tr>
+  <tr><td><code>(reduce conj [] '(3 2 1))</code></td><td><code>[3 2 1]</code></td></tr>
+  <tr><td><code>(take 4 (range))</code></td><td><code>(0 1 2 3)</code>; never print <code>(range)</code> alone</td></tr>
+  <tr><td><code>(coll? [1])</code> / <code>(seq? [1])</code></td><td><code>true</code> / <code>false</code></td></tr>
+</table>
+<p>Nothing is changed in place: every “change” returns a new collection. Source: <a href="https://clojure.org/guides/learn/sequential_colls">Sequential collections</a>, <a href="https://clojure.org/reference/sequences">Sequences</a>.</p>
+
+<h2>Functions <span>(lesson 0003)</span></h2>
+<pre>(fn [x] (* x x))                 ; anonymous
+#(* % %)                         ; same, reader shorthand (%1 %2 … %&amp;)
+(def sq (fn [x] (* x x)))        ; def + fn …
+(defn sq [x] (* x x))            ; … is defn
+(defn greet                      ; multi-arity
+  ([] (greet "stranger"))
+  ([name] (str "Hello, " name)))
+(defn f [a &amp; more] more)         ; variadic: more is a seq</pre>
+<p>Source: <a href="https://clojure.org/guides/learn/functions">Functions</a>.</p>
+
+<h2>Useful forms <span>(lesson 0003)</span></h2>
+<table>
+  <tr><th>Form</th><th>Returns</th></tr>
+  <tr><td><code>(if test then else)</code></td><td><code>then</code> unless test is <code>nil</code>/<code>false</code>; no else → <code>nil</code></td></tr>
+  <tr><td><code>(do a b c)</code></td><td>value of <code>c</code>; <code>a</code>, <code>b</code> for side effects</td></tr>
+  <tr><td><code>(let [a 1 b (+ a 1)] body…)</code></td><td>last body form; bindings are sequential</td></tr>
+</table>
+<p><code>if</code>, <code>do</code>, <code>let</code>, <code>def</code>, <code>fn</code>, <code>quote</code> are special forms, not macros. Only <code>false</code> and <code>nil</code> are false. Source: <a href="https://clojure.org/reference/special_forms">Special forms</a>.</p>
+
+<h2>Maps and sets <span>(lesson 0004)</span></h2>
+<pre>(def m {:a 1 :b 2})
+(get m :a)  (m :a)  (:a m)       ; 1, three ways
+(get m :z :none)                 ; :none (default)
+(assoc m :c 3)                   ; {:a 1 :b 2 :c 3}; m unchanged
+(dissoc m :a)                    ; {:b 2}
+(def s #{1 2 3})
+(conj s 4)  (disj s 1)           ; add, remove
+(s 1)  (s 4)                     ; 1, nil
+(contains? s 4)                  ; false</pre>
+<p>Maps and sets are unordered: don't rely on print order. Source: <a href="https://clojure.org/guides/learn/hashed_colls">Hashed collections</a>, <a href="https://clojure.org/reference/data_structures">Data structures</a>.</p>
+
+<h2>Namespaces <span>(lesson 0005)</span></h2>
+<pre>(ns dojo.tour                          ; two segments, not (ns test)
+  (:require [clojure.string :as str]   ; prefer :as
+            [clojure.set :refer [union]])
+  (:import (java.util Date Calendar)))
+
+(require '[clojure.string :as str])    ; at the REPL: quote it
+(str/upper-case "hi")                  ; "HI"</pre>
+<p>Avoid <code>use</code> and <code>:use</code>: deprecated for new code. Sources: <a href="https://clojure.org/guides/learn/namespaces">Namespaces</a>, <a href="https://guide.clojure.style/">style guide</a>.</p>
+
+<h2>Java interop <span>(lesson 0005)</span></h2>
+<table>
+  <tr><th>Form</th><th>Does</th></tr>
+  <tr><td><code>(Date.)</code> / <code>(Date/new)</code></td><td>constructor (<code>/new</code> since 1.12)</td></tr>
+  <tr><td><code>(.getTime d)</code> = <code>(. d getTime)</code></td><td>instance method</td></tr>
+  <tr><td><code>(System/currentTimeMillis)</code></td><td>static method; <code>java.lang</code> needs no import</td></tr>
+  <tr><td><code>(doto obj (.m …) …)</code></td><td>calls each on <code>obj</code>, returns <code>obj</code></td></tr>
+</table>
+<p><code>Calendar</code> months are 0-based: <code>1</code> is February. Sources: <a href="https://clojure.org/reference/java_interop">Java interop</a>, <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Calendar.html">Calendar</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>REPL (read-eval-print loop)</dt><dd>A prompt that reads a form, evaluates it, prints the result, and waits for the next.</dd>
+  <dt>Form</dt><dd>Any piece of code the reader can read: a literal, a symbol, or a list, vector, map or set of forms.</dd>
+  <dt>Reader</dt><dd>The part of Clojure that turns text into data structures before evaluation.</dd>
+  <dt>Function position</dt><dd>The first element of an unquoted list: the thing that gets called.</dd>
+  <dt>Symbol</dt><dd>A name, such as <code>str</code> or <code>x</code>, that evaluates to the value it refers to.</dd>
+  <dt>Keyword</dt><dd>A name starting with <code>:</code> that evaluates to itself; often a map key; also a lookup function.</dd>
+  <dt>Quote</dt><dd><code>'form</code>, short for <code>(quote form)</code>: the form itself, unevaluated.</dd>
+  <dt>Special form</dt><dd>A form the compiler understands directly: <code>def</code>, <code>if</code>, <code>do</code>, <code>let</code>, <code>quote</code>, <code>fn</code> and a few more.</dd>
+  <dt>Macro</dt><dd>Code that rewrites a form before it is evaluated; <code>when</code> and <code>defn</code> are macros.</dd>
+  <dt>Var</dt><dd>The global, named box that <code>def</code> creates; a symbol in a namespace maps to it.</dd>
+  <dt>Collection</dt><dd>A list, vector, map or set. <code>coll?</code> tests for one.</dd>
+  <dt>Seq</dt><dd>A logical list: something you can take the first of and the rest of. Most collection functions return one.</dd>
+  <dt>Lazy</dt><dd>Produced only as consumed, so a seq like <code>(range)</code> can be infinite.</dd>
+  <dt>Immutable / persistent</dt><dd>Never changed in place: “changing” a collection returns a new one, and the old one is still there.</dd>
+  <dt>Arity</dt><dd>The number of arguments a function takes. A multi-arity function has a body per count.</dd>
+  <dt>Variadic</dt><dd>Taking any number of arguments; the extras, after <code>&amp;</code>, arrive as a seq.</dd>
+  <dt>Truthy / falsey</dt><dd>Only <code>false</code> and <code>nil</code> are falsey; every other value, including <code>0</code> and <code>""</code>, is truthy.</dd>
+  <dt>Namespace</dt><dd>A named table of symbols to vars. <code>ns</code> creates one and loads what it requires.</dd>
+  <dt>Alias</dt><dd>A short name for a namespace, made with <code>:as</code>: <code>str/replace</code>.</dd>
+  <dt>Interop</dt><dd>Calling Java classes and methods directly from Clojure.</dd>
+  <dt>JVM (Java virtual machine)</dt><dd>The runtime Clojure runs on; why its types are Java's.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-forms-the-repl-and-types.html">0001 Forms</a> <a href="../lessons/0002-collections-and-sequences.html">0002 Collections</a> <a href="../lessons/0003-functions-and-useful-forms.html">0003 Functions</a> <a href="../lessons/0004-maps-and-sets.html">0004 Maps and sets</a> <a href="../lessons/0005-namespaces-and-java.html">0005 Namespaces</a> <a href="../../index.html">All courses</a></nav>
+</main>
+</body>
+</html>

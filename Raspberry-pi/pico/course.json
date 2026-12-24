@@ -1,0 +1,16 @@
+{
+  "title": "Pico: deeper MicroPython",
+  "subject": "Hardware",
+  "summary": "Beyond Let it Glow: interrupts, timers and asyncio on a Pico H.",
+  "mission": "Build my own Pico projects without a guide: code that reacts to events and does several things at once.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Let the button call you", "file": "lessons/0001-let-the-button-call-you.html", "summary": "Pin interrupts, handler rules, debouncing", "code": ["exercises/0001_irq_toggle.py"]},
+    {"id": "0002", "title": "Timers do the waiting", "file": "lessons/0002-timers-do-the-waiting.html", "summary": "Periodic and one-shot machine.Timer", "code": ["exercises/0002_timers.py"]},
+    {"id": "0003", "title": "asyncio: several jobs, one loop", "file": "lessons/0003-asyncio-several-jobs.html", "summary": "Tasks, await, ThreadSafeFlag", "code": ["exercises/0003_asyncio.py"]}
+  ],
+  "reference": [
+    {"title": "MicroPython events", "file": "reference/micropython-events.html"}
+  ]
+}

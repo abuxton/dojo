@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Ansible and the Oscar lab</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Ansible · Reference</div>
+  <h1>Ansible and the Oscar lab</h1>
+  <p class="lede">Install, config, playbooks, push and pull, and the lab's config files on one sheet. It grows with each lesson.</p>
+</header>
+
+<h2>Install (lesson 0001)</h2>
+<pre>pipx install --include-deps ansible        # isolated, no sudo
+python3 -m pip install --user ansible      # or pip, for your user
+ansible --version                          # versions and "config file ="</pre>
+<p><code>ansible-core</code> is the minimal runtime; <code>ansible</code> is the batteries-included package on top. Don't use <code>easy_install</code> or <code>sudo pip</code>. Source: <a href="https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html">Installing Ansible</a>.</p>
+
+<h2>Which <code>ansible.cfg</code> (first found wins)</h2>
+<table>
+  <tr><th>Order</th><th>Where</th></tr>
+  <tr><td>1</td><td><code>ANSIBLE_CONFIG</code> environment variable</td></tr>
+  <tr><td>2</td><td><code>./ansible.cfg</code> (skipped if the directory is world-writable)</td></tr>
+  <tr><td>3</td><td><code>~/.ansible.cfg</code></td></tr>
+  <tr><td>4</td><td><code>/etc/ansible/ansible.cfg</code></td></tr>
+</table>
+<pre>ansible-config dump --only-changed         # what differs from defaults
+ansible-config init --disabled &gt; ../tmp/ansible.cfg   # full commented example</pre>
+<p>Source: <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html">Ansible configuration settings</a>.</p>
+
+<h2>A first playbook (lesson 0002)</h2>
+<pre>- name: A play maps hosts to tasks
+  hosts: localhost
+  tasks:
+    - name: Each task calls one module
+      ansible.builtin.file:
+        path: /some/folder
+        state: directory           # describe the state, not the steps</pre>
+<pre>ansible-playbook -i localhost, -c local play.yml --syntax-check
+ansible-playbook -i localhost, -c local play.yml --check --diff
+ansible-playbook -i localhost, -c local play.yml           # for real
+ansible -i localhost, -c local localhost -m ansible.builtin.ping</pre>
+<p><code>-i localhost,</code>: the trailing comma makes a host list. <code>-c local</code>: run on the controller, no SSH. Sources: <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_intro.html">Ansible playbooks</a>, <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">check mode</a>.</p>
+
+<h2>Push vs pull</h2>
+<table>
+  <tr><th></th><th>Push: <code>ansible-playbook</code></th><th>Pull: <code>ansible-pull</code></th></tr>
+  <tr><td>Runs on</td><td>Control node</td><td>Each managed node</td></tr>
+  <tr><td>Playbooks from</td><td>Local files</td><td>A Git checkout</td></tr>
+  <tr><td>Triggered by</td><td>You</td><td>Usually cron</td></tr>
+</table>
+<table>
+  <tr><th><code>ansible-pull</code> option</th><th>Does</th></tr>
+  <tr><td><code>-U URL</code></td><td>Playbook repository URL</td></tr>
+  <tr><td><code>-C REF</code></td><td>Branch, tag or commit to check out</td></tr>
+  <tr><td><code>-d DEST</code></td><td>Where to check it out</td></tr>
+  <tr><td><code>-o</code></td><td>Run only if the repository changed</td></tr>
+  <tr><td><code>--check</code></td><td>Predict changes, make none</td></tr>
+  <tr><td>(no playbook given)</td><td>Tries <code>&lt;fqdn&gt;.yml</code>, <code>&lt;hostname&gt;.yml</code>, then <code>local.yml</code></td></tr>
+</table>
+<p>Source: <a href="https://docs.ansible.com/projects/ansible/latest/cli/ansible-pull.html">ansible-pull</a>.</p>
+
+<h2>The Oscar lab (lesson 0003)</h2>
+<table>
+  <tr><th>File</th><th>Holds</th></tr>
+  <tr><td><code>Vagrantfile</code></td><td>One Ruby line: hand <code>config/</code> to Oscar, only <code>if defined? Oscar</code></td></tr>
+  <tr><td><code>config/vms.yaml</code></td><td>Machines: name, box, roles</td></tr>
+  <tr><td><code>config/roles.yaml</code></td><td>Roles: networks, ports, provider settings, provisioners</td></tr>
+  <tr><td><code>config/pe_build.yaml</code></td><td>The Puppet Enterprise version to install</td></tr>
+</table>
+<pre>vagrant plugin list                 # is Oscar installed?
+vagrant plugin install oscar        # pulls in hosts, pe_build, auto_network,
+                                    #   config_builder, bolt plugins
+vagrant validate                    # checks config; leaves .vagrant/</pre>
+<p>Sources: <a href="https://github.com/oscar-stack/oscar">Oscar</a>, <a href="https://github.com/oscar-stack/vagrant-pe_build">vagrant-pe_build</a>, <a href="https://developer.hashicorp.com/vagrant/docs/plugins/usage">Vagrant plugins</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Control node</dt><dd>The machine you run the Ansible command-line tools from.</dd>
+  <dt>Managed node</dt><dd>A machine (server, network device, laptop) that Ansible configures.</dd>
+  <dt>Inventory</dt><dd>The list of managed nodes, from a file or a comma-separated list on the command line.</dd>
+  <dt>Playbook</dt><dd>A YAML file holding one or more plays, in order.</dd>
+  <dt>Play</dt><dd>Maps a set of hosts to a list of tasks.</dd>
+  <dt>Task</dt><dd>One action to apply to a host; it calls one module.</dd>
+  <dt>Module</dt><dd>The code Ansible runs on a managed node to do a task, such as <code>ansible.builtin.file</code>.</dd>
+  <dt>Idempotency</dt><dd>Running the same task again changes nothing once the desired state is reached.</dd>
+  <dt>Check mode</dt><dd><code>--check</code>: run without making changes, predicting what would change.</dd>
+  <dt>Push mode</dt><dd>The default: <code>ansible-playbook</code> on the control node reaches out to managed nodes.</dd>
+  <dt>Pull mode</dt><dd><code>ansible-pull</code> on each node checks out a Git repository and runs a playbook locally.</dd>
+  <dt>Vagrant box</dt><dd>A packaged base image that Vagrant builds a VM from, such as <code>puppetlabs/centos-7.2-64-nocm</code>.</dd>
+  <dt>Provider</dt><dd>What actually runs Vagrant's VMs: VirtualBox, VMware, Hyper-V.</dd>
+  <dt>Provisioner</dt><dd>A step Vagrant runs inside a VM after boot: shell, hosts, <code>pe_bootstrap</code>, Ansible.</dd>
+  <dt>Oscar</dt><dd>A set of Vagrant plugins that builds a Puppet Enterprise lab from <code>config/*.yaml</code>.</dd>
+  <dt>PE (Puppet Enterprise)</dt><dd>Puppet's commercial configuration-management product; the lab installs a 2016.1.2 master.</dd>
+</dl>
+</main>
+</body>
+</html>

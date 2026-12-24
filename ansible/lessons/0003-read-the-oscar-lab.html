@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Read the Oscar lab before you run it</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ansible · Lesson 0003 · about 15 minutes</div>
+  <h1>Read the Oscar lab before you run it</h1>
+  <p class="lede">Read the Vagrant and Oscar config line by line, find what's broken without booting anything, and list what reviving the lab would take.</p>
+</header>
+
+<p><strong>Mission link:</strong> the mission ends with a decision, revive the Puppet Enterprise lab or retire it. You can't make it without knowing what the config asks for. Reading infrastructure code before running it is also the habit that keeps <code>vagrant up</code> (or <code>ansible-playbook</code>) from surprising you.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Where does <code>ansible-pull</code> run, and where does it get its playbooks? What does <code>--check</code> promise? What does <code>-c local</code> change? (<a href="0002-push-pull-and-a-first-playbook.html">Lesson 0002</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>The whole <a href="../Vagrantfile"><code>Vagrantfile</code></a>, after its two editor comments:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">Vagrant.configure('2', &amp;Oscar.run(File.expand_path('../config', __FILE__))) if defined? Oscar</pre>
+<p>Everything else is data in <code>config/</code>. <a href="../config/vms.yaml"><code>config/vms.yaml</code></a> and <a href="../config/pe_build.yaml"><code>config/pe_build.yaml</code></a>:</p>
+<pre>vms:
+- name: master
+  box: puppetlabs/centos-7.2-64-nocm
+  roles:
+  - pe-puppet-master
+
+pe_build:
+  version: 2016.1.2</pre>
+<p>And the start of <a href="../config/roles.yaml"><code>config/roles.yaml</code></a> (lines 3 to 15):</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">  pe-puppet-master:
+    private_networks:
+      - {ip: '0.0.0.0', auto_network: true}
+    forwarded_port:
+      - {guest: 443, host: 4443, auto_correct: true}
+    provider:
+      type: virtualbox
+      customize:
+        - [modifyvm, !ruby/sym id, '--memory', 4096]
+    provisioners:
+      - {type: hosts, sync_hosts: true}
+      - {type: pe_bootstrap, role: !ruby/sym master}
+      - {type: shell, inline: "systemctl disable firewalld ; systemctl stop firewalld"</pre>
+<p>Lines 18 to 24 define a second role, <code>pe-puppet-agent</code>, whose <code>pe_bootstrap</code> points at <code>master: master.b.dnc.example</code>.</p>
+
+<h2>How the pieces fit</h2>
+<p>“The syntax of Vagrantfiles is Ruby”,<sup class="cite"><a href="https://developer.hashicorp.com/vagrant/docs/vagrantfile">[1]</a></sup> and the <code>'2'</code> “represents the version of the configuration object <code>config</code>” used inside the block: the format for Vagrant 1.1 onwards.<sup class="cite"><a href="https://developer.hashicorp.com/vagrant/docs/vagrantfile/version">[2]</a></sup> The trailing <code>if defined? Oscar</code> means that without the Oscar plugin loaded, the file configures nothing at all.</p>
+<p>Oscar is “a set of Vagrant plugins and templates that build up a full Puppet Enterprise environment based on top of Vagrant”. It reads three files from <code>config/</code>: <code>vms.yaml</code> lists machines and their roles, <code>roles.yaml</code> holds networks, providers and provisioners, and <code>pe_build.yaml</code> sets the PE version.<sup class="cite"><a href="https://github.com/oscar-stack/oscar">[3]</a></sup> Its gemspec pulls in <code>vagrant-hosts</code>, <code>vagrant-pe_build</code>, <code>vagrant-auto_network</code>, <code>vagrant-config_builder</code> and <code>vagrant-bolt</code>.<sup class="cite"><a href="https://github.com/oscar-stack/oscar/blob/master/oscar.gemspec">[4]</a></sup></p>
+<table>
+  <tr><th>Line</th><th>Asks for</th></tr>
+  <tr><td><code>box: puppetlabs/centos-7.2-64-nocm</code></td><td>A CentOS 7.2 base box; <code>nocm</code> reads as “no configuration management” pre-installed</td></tr>
+  <tr><td><code>auto_network: true</code></td><td>A private IP handed out for you, from a default pool of <code>10.20.1.2/24</code><sup class="cite"><a href="https://github.com/oscar-stack/vagrant-auto_network">[10]</a></sup></td></tr>
+  <tr><td><code>guest: 443, host: 4443</code></td><td>The guest's HTTPS port 443 reachable on your laptop at 4443</td></tr>
+  <tr><td><code>[modifyvm, :id, '--memory', 4096]</code></td><td>A VBoxManage call; <code>:id</code> “is replaced with the ID of the virtual machine being created”<sup class="cite"><a href="https://developer.hashicorp.com/vagrant/docs/providers/virtualbox/configuration">[5]</a></sup></td></tr>
+  <tr><td><code>type: hosts</code></td><td>Hosts-file entries built from the private networks; <code>sync_hosts</code> updates the other running machines too<sup class="cite"><a href="https://github.com/oscar-stack/vagrant-hosts">[11]</a></sup></td></tr>
+  <tr><td><code>type: pe_bootstrap</code></td><td>Download and install PE; <code>role</code> is <code>:master</code> or <code>:agent</code>, <code>master</code> “the address of the puppet master”<sup class="cite"><a href="https://github.com/oscar-stack/vagrant-pe_build">[6]</a></sup></td></tr>
+  <tr><td><code>type: shell</code></td><td>Turn off the firewall, then print <code>/etc/hosts</code></td></tr>
+</table>
+<p><code>!ruby/sym id</code> is a Ruby-specific YAML tag for the symbol <code>:id</code>. That's why the parse step below uses Ruby's YAML library, which turns it back into <code>:id</code>.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ansible/</code>, parse each config file without booting anything (Ruby's YAML library, which understands <code>!ruby/sym</code>):
+<pre>ruby -ryaml -e 'ARGV.each do |f|
+  YAML.unsafe_load_file(f); puts "ok   #{f}"
+rescue => e
+  puts "FAIL #{e.message}"
+end' config/*.yaml</pre>
+  Here it printed <code>ok</code> for two files and <code>FAIL (config/roles.yaml): did not find expected ',' or '}' while parsing a flow mapping at line 15 column 9</code>. Look at line 15 in the excerpt above: the <code>{</code> is never closed.</li>
+  <li>See what Vagrant has to work with:
+<pre>vagrant --version
+vagrant plugin list</pre>
+  Here: <code>Vagrant 2.4.9</code> and <code>No plugins installed.</code> So today the <code>Vagrantfile</code> silently does nothing.</li>
+  <li><strong>Break it on purpose:</strong> predict the first thing <code>vagrant up</code> would complain about on a Mac with no VirtualBox. (<code>vagrant validate</code> answers without booting: “No usable default provider could be found for your system.” It also leaves a <code>.vagrant/</code> folder, which this folder's empty <code>.gitignore</code> won't hide. Delete it afterwards.)</li>
+  <li><strong>Your turn:</strong> copy <code>config/</code> to <code>../tmp/oscar-config/</code>, add the missing <code>}</code> to line 15 of the copy, and parse it again until all three say <code>ok</code>. The original stays as it is.</li>
+</ol>
+
+<h2>What reviving it would take</h2>
+<table>
+  <tr><th>Need</th><th>State today</th></tr>
+  <tr><td>A provider</td><td>VirtualBox “must be installed on its own”; Vagrant supports it up to 7.2.x.<sup class="cite"><a href="https://developer.hashicorp.com/vagrant/docs/providers/virtualbox">[7]</a></sup> Not installed here.</td></tr>
+  <tr><td>Oscar and its plugins</td><td><code>vagrant plugin install oscar</code>.<sup class="cite"><a href="https://github.com/oscar-stack/oscar">[3]</a></sup> Oscar's last push was February 2020, <code>vagrant-pe_build</code>'s January 2021. Vagrant warns that “3rd party plugins can introduce instabilities”.<sup class="cite"><a href="https://developer.hashicorp.com/vagrant/docs/plugins/usage">[8]</a></sup></td></tr>
+  <tr><td>A PE installer</td><td>A <code>puppet-enterprise-2016.1.2-…tar.gz</code> from Puppet. <code>pe_build</code> looks in a staging area (default <code>~/.vagrant/pe_builds</code>) or a <code>download_root</code>, not the repo root the README suggests.<sup class="cite"><a href="https://github.com/oscar-stack/vagrant-pe_build">[6]</a></sup></td></tr>
+  <tr><td>A base box</td><td>Still listed on Vagrant Cloud (VirtualBox and VMware builds, architecture “unknown”), but “CentOS Linux 7 reached end of life (EOL) on June 30, 2024.”<sup class="cite"><a href="https://www.redhat.com/en/topics/linux/centos-linux-eol">[9]</a></sup> This Mac is arm64.</td></tr>
+  <tr><td>Valid config</td><td>Close the brace on <code>roles.yaml</code> line 15. Add an agent VM to <code>vms.yaml</code> if you want one, with a master address that matches the master VM's name.</td></tr>
+</table>
+
+<div class="note"><strong>Out of date in the code.</strong> PE 2016.1.2 is a 2016 release (check Puppet's own lifecycle page before trusting it), CentOS 7 is past end of life, and <code>pe_bootstrap</code>'s <code>:agent</code> role “has been deprecated starting with PE 2015.2.0”.<sup class="cite"><a href="https://github.com/oscar-stack/vagrant-pe_build">[6]</a></sup> The agent role is never used: <code>vms.yaml</code> has one VM, <code>master</code>, while the agent role expects <code>master.b.dnc.example</code>. The README's <code>github.com/mitchellh/vagrant</code> now redirects to <code>hashicorp/vagrant</code>. None of this is fixed here; it's the evidence for your decision.</div>
+
+<div class="win"><strong>Your win:</strong> you found a real bug in the lab without starting a VM, and you can list what reviving it costs.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="The Vagrant.configure call is guarded by 'if defined? Oscar', so without the plugin nothing is configured.">
+    <legend>1. With no Oscar plugin installed, what does this <code>Vagrantfile</code> configure?</legend>
+    <label><input type="radio" name="q1" value="a"> Nothing; the guard skips it all</label>
+    <label><input type="radio" name="q1" value="b"> A default VM from the box</label>
+    <label><input type="radio" name="q1" value="c"> The master VM, without any provisioners</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="VBoxManage customisations replace :id with the ID of the VM being created.">
+    <legend>2. In <code>[modifyvm, :id, '--memory', 4096]</code>, what becomes of <code>:id</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> It becomes the box's name on Vagrant Cloud</label>
+    <label><input type="radio" name="q2" value="b"> It becomes the role's name from roles.yaml file</label>
+    <label><input type="radio" name="q2" value="c"> It becomes the new virtual machine's VirtualBox ID</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="vms.yaml lists the machines; roles.yaml only describes roles a VM can take.">
+    <legend>3. Why does <code>vagrant up</code> never build an agent, even though <code>roles.yaml</code> defines one?</legend>
+    <label><input type="radio" name="q3" value="a"> Agents need their own separate pe_agent.yaml file</label>
+    <label><input type="radio" name="q3" value="b"> No VM in vms.yaml takes that role</label>
+    <label><input type="radio" name="q3" value="c"> The agent role lacks a box name</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/oscar-stack/oscar">oscar-stack/oscar</a>, the README's sample <code>config/</code> files. Compare them with yours. Then the <a href="https://github.com/oscar-stack/vagrant-pe_build">vagrant-pe_build</a> README for where installers go.</p>
+<p>Keep the <a href="../reference/ansible-and-oscar.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what would this lab look like as a plain Vagrantfile with an Ansible provisioner instead of Oscar?”, or “is there a maintained way to run Puppet in a local lab now?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-push-pull-and-a-first-playbook.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

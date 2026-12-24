@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Nomad where init used to be</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">NomadOS · Lesson 0001 · about 15 minutes</div>
+  <h1>Nomad where init used to be</h1>
+  <p class="lede">Say what NomadOS changes about a Linux machine, then read and validate the three-container cluster that imitates it.</p>
+</header>
+
+<p><strong>Mission link:</strong> you want to see Nomad running as a machine's only service manager. Before you run anything, you need a clear picture of what the real NomadOS does, and how this folder fakes it with Docker. Then you check the Compose file the way a careful operator would: against the docs, with a tool.</p>
+
+<h2>The idea: what PID 1 does</h2>
+<p>When Linux boots, the kernel starts one program, process ID (PID) 1, the <strong>init</strong> process. Everything else descends from it. On most distributions that's systemd, and services are systemd units.</p>
+<p>NomadOS swaps systemd out. Its README says “Nomad is run at boot with config config/init.json”, and that it is “an experimental community project and not supported by HashiCorp”.<sup class="cite"><a href="https://github.com/jboero/nomados">[1]</a></sup> The init itself is a 108-line C program, <code>nomadinit.c</code>. Read its <code>main()</code> and you'll see it mount <code>/proc</code>, <code>/sys</code> and cgroup2, set the hostname to <code>nomados</code>, bring up <code>lo</code> and <code>eth0</code>, run DHCP, and then:<sup class="cite"><a href="https://github.com/jboero/nomados/blob/master/nomadinit.c">[2]</a></sup></p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">system("/usr/bin/nomad agent -dev -config=/etc/nomad/init.json &gt;/var/log/nomad.log 2&gt;/var/log/nomad.err&amp;");</pre>
+<p>That trailing <code>&amp;</code> matters. Nomad runs in the background; <code>nomadinit</code> stays PID 1 and loops on <code>wait()</code>. So in NomadOS, Nomad isn't literally PID 1. It's the <em>only</em> service manager, and every other service is a Nomad job.</p>
+
+<div class="note">The README's “Boot kernel → Nomad (as PID 1 / init)” and the diagram's “Nomad = PID1” overstate it. Upstream, the C init is PID 1 and Nomad is its child. Lesson 0002 shows the Docker version doesn't quite make Nomad PID 1 either.</div>
+
+<h2>The code you wrote</h2>
+<p>This folder imitates that on a laptop. Start with <a href="../Dockerfile"><code>Dockerfile</code></a>: an Ubuntu image with Nomad unzipped into <code>/usr/bin</code>, a client config, the example jobs, and a script as the entrypoint.</p>
+<pre>FROM ubuntu:22.04
+
+ARG NOMAD_VERSION=1.8.4
+ARG NOMAD_ARCH=linux_amd64
+...
+COPY config/nomad-client.hcl /etc/nomad.d/nomad.hcl
+COPY jobs/ /etc/nomad/jobs/
+...
+EXPOSE 4646 4647 4648
+...
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]</pre>
+<p><code>ARG</code> values can be changed at build time, <code>ENV</code> values persist into the running container, and the JSON-array (exec) form of <code>ENTRYPOINT</code> is the preferred one.<sup class="cite"><a href="https://docs.docker.com/reference/dockerfile/">[3]</a></sup> <code>EXPOSE</code> “doesn't actually publish the port”: it documents it, and <code>-p</code> publishes it.<sup class="cite"><a href="https://docs.docker.com/reference/dockerfile/">[3]</a></sup></p>
+
+<div class="note"><strong>Apple silicon:</strong> <code>NOMAD_ARCH</code> defaults to <code>linux_amd64</code>, and the CNI plugins URL is hard-coded to <code>linux-amd64</code>. The <code>ubuntu:22.04</code> image you pull on an arm64 Mac is arm64. Nomad 1.8.4 also ships <code>linux_arm64</code>,<sup class="cite"><a href="https://releases.hashicorp.com/nomad/1.8.4/">[4]</a></sup> so pass <code>--build-arg NOMAD_ARCH=linux_arm64</code>. The CNI URL can't be changed without editing the file. Not tested here.</div>
+
+<p>Then <a href="../docker-compose.yml"><code>docker-compose.yml</code></a> runs that image three times: one server and two clients on a private bridge network, <code>172.20.0.0/24</code>, each at a fixed address. Here is one client:</p>
+<pre>  nomad-client-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nomad-client-1
+    hostname: nomados-node-1
+    environment:
+      NOMAD_MODE: client
+      ...
+    volumes:
+      - ./config/nomad-client.hcl:/etc/nomad.d/nomad.hcl:ro
+      - nomad-client-1-data:/var/lib/nomad
+    networks:
+      nomados-net:
+        ipv4_address: 172.20.0.11
+    privileged: true
+    cgroupns: host
+    depends_on:
+      nomad-server:
+        condition: service_healthy</pre>
+
+<h2>Reading the Compose file</h2>
+<table>
+  <tr><th>Line</th><th>What it does</th></tr>
+  <tr><td><code>hostname</code></td><td>Sets the container's host name.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[5]</a></sup> Nomad names a node after its host name by default.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration">[6]</a></sup></td></tr>
+  <tr><td><code>./config/…:/etc/nomad.d/nomad.hcl:ro</code></td><td>A bind mount, read-only (<code>ro</code>).<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[5]</a></sup> It lays the server or client config over the one baked into the image.</td></tr>
+  <tr><td><code>ipv4_address</code></td><td>A static IP; the network needs an <code>ipam</code> subnet that covers it.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[5]</a></sup> The clients find the server at <code>172.20.0.10</code>.</td></tr>
+  <tr><td><code>privileged: true</code></td><td>“Elevated privileges. Support and actual impacts are platform specific.”<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[5]</a></sup> Nomad's drivers want cgroups and root.</td></tr>
+  <tr><td><code>depends_on … service_healthy</code></td><td>Clients start only once the server's <code>healthcheck</code> passes.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/workload-spec/">[7]</a></sup> The check asks the server's API for a leader.</td></tr>
+</table>
+
+<div class="warn"><strong>Known issue:</strong> <code>cgroupns: host</code> isn't a Compose attribute. The specification calls it <code>cgroup</code>, with values <code>host</code> or <code>private</code>.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[5]</a></sup> As written, the file fails validation, so <code>docker compose up</code> won't start. Don't fix the original; the steps below fix a copy.</div>
+
+<h2>Do it</h2>
+<p>You need Docker with Compose v2 (this was checked with Compose v5.7.0). Nothing below starts a container.</p>
+<ol class="steps">
+  <li>From the <code>nomados/</code> folder, ask Compose to validate and print the file:
+<pre>docker compose config</pre>
+  You should see a schema error naming <code>cgroupns</code>, and a non-zero exit.</li>
+  <li>Make a scratch copy in the repo's <code>tmp/</code> folder, fix the key there, and validate again:
+<pre>cp -R . ../tmp/nomados-copy
+cd ../tmp/nomados-copy
+sed -i '' 's/cgroupns: host/cgroup: host/' docker-compose.yml
+docker compose config --services
+cd -</pre>
+  (On Linux, drop the <code>''</code> after <code>-i</code>. <code>cd -</code> takes you back to <code>nomados/</code>.) It should list <code>nomad-server</code>, <code>nomad-client-1</code> and <code>nomad-client-2</code>.</li>
+  <li><strong>Break it on purpose:</strong> in the copy, change <code>nomad-client-1</code>'s address to <code>172.21.0.11</code>, outside the subnet. Predict: will <code>config</code> catch it? Run it and see. (It passes: <code>config</code> checks the file's shape, not whether the network can work. That kind of mistake only shows at <code>up</code>.) Put it back.</li>
+  <li><strong>Your turn:</strong> in the copy's <code>docker-compose.yml</code>, find every place the server's address appears and every published port. Which container can you reach from your browser, and on which port?</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can say where Nomad sits in NomadOS, read a multi-container Compose file line by line, and prove a Compose file valid or invalid before you run it.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="nomadinit.c is PID 1. It starts Nomad in the background and loops on wait().">
+    <legend>1. In upstream NomadOS, which process is PID 1?</legend>
+    <label><input type="radio" name="q1" value="a"> The Nomad agent, running in dev mode</label>
+    <label><input type="radio" name="q1" value="b"> The nomadinit binary, compiled from C source</label>
+    <label><input type="radio" name="q1" value="c"> A systemd unit that launches Nomad later</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The Compose specification calls the attribute cgroup, so cgroupns fails the schema check.">
+    <legend>2. What does <code>docker compose config</code> do with this folder's file as it stands?</legend>
+    <label><input type="radio" name="q2" value="a"> Prints the merged file and exits cleanly</label>
+    <label><input type="radio" name="q2" value="b"> Starts the three containers in the background</label>
+    <label><input type="radio" name="q2" value="c"> Rejects it, because cgroupns is not valid</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="depends_on with condition: service_healthy waits for the server's healthcheck to pass.">
+    <legend>3. Why do the two clients start after the server?</legend>
+    <label><input type="radio" name="q3" value="a"> The server's healthcheck must pass first</label>
+    <label><input type="radio" name="q3" value="b"> Docker starts services in file order</label>
+    <label><input type="radio" name="q3" value="c"> Clients refuse to boot without servers</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="EXPOSE doesn't publish anything. -p (or ports: in Compose) does.">
+    <legend>4. What does <code>EXPOSE 4646</code> in the Dockerfile do on its own?</legend>
+    <label><input type="radio" name="q4" value="a"> Publishes the port on your laptop</label>
+    <label><input type="radio" name="q4" value="b"> Documents the port; publishing needs -p</label>
+    <label><input type="radio" name="q4" value="c"> Opens the port in your firewall</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/jboero/nomados/blob/master/nomadinit.c"><code>nomadinit.c</code> in jboero/nomados</a>. It's short. Read <code>main()</code> from the first <code>mounter</code> call to the end, and match each line to a job systemd would normally do.</p>
+<p>Keep the <a href="../reference/nomad-cheatsheet.html">Nomad cheat sheet</a> to hand. The course <a href="../README.md">README</a> has the full background.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what else does an init process have to do that <code>nomadinit.c</code> leaves as a TODO?”, or “why would Nomad's drivers need a privileged container?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../../index.html">All courses</a>
+  <a href="0002-server-and-client-agents.html">Next: 0002 Server and client agents</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Collections and sequences</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Clojure · Lesson 0002 · about 15 minutes</div>
+  <h1>Collections and sequences</h1>
+  <p class="lede">Know where <code>conj</code> puts things in a list and in a vector, and use <code>map</code>, <code>filter</code> and <code>reduce</code> on either.</p>
+</header>
+
+<p><strong>Mission link:</strong> choosing the right collection, and the right tool for it, is half of every small data problem in the <a href="../MISSION.md">mission</a>. This lesson covers lines 51 to 100 of <code>test.clj</code>, “Collections &amp; Sequences”.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer these in your head before reading on: in <code>(str "a" "b")</code>, what's in function position? What does <code>'(+ 1 2)</code> give you, and what does <code>eval</code> do with it? What type is <code>1</code>? Check against <a href="0001-forms-the-repl-and-types.html">lesson 0001</a> if you're unsure.</p>
+
+<h2>The code you wrote</h2>
+<p>From <a href="../test.clj"><code>test.clj</code></a>, lines 80 to 83:</p>
+<pre>; Use conj to add an item to the beginning of a list,
+; or the end of a vector
+(conj [1 2 3] 4) ; => [1 2 3 4]
+(conj '(1 2 3) 4) ; => (4 1 2 3)</pre>
+
+<h2>The idea</h2>
+<p><strong>Vectors and lists.</strong> A vector <code>[1 2 3]</code> is indexed: you can get an element by its position, from 0.<sup class="cite"><a href="https://clojure.org/guides/learn/sequential_colls">[1]</a></sup> A list <code>'(1 2 3)</code> is a linked list that grows at the head.<sup class="cite"><a href="https://clojure.org/guides/learn/sequential_colls">[1]</a></sup> That's why <code>conj</code> behaves differently: it “always adds elements where it can be done in constant time”, at the end of a vector and the front of a list.<sup class="cite"><a href="https://clojure.org/guides/learn/sequential_colls">[1]</a></sup></p>
+<p><strong>Nothing changes.</strong> “Any function that "changes" a collection returns a new instance.” The original is untouched.<sup class="cite"><a href="https://clojure.org/guides/learn/sequential_colls">[1]</a></sup></p>
+<p><strong>Seqs.</strong> “A seq is a logical list.” Many collections can be viewed as seqs, and the seq functions (<code>map</code>, <code>filter</code>, <code>take</code>, <code>cons</code>, <code>concat</code>) work on all of them and return seqs.<sup class="cite"><a href="https://clojure.org/reference/sequences">[2]</a></sup> That's why <code>(cons 4 [1 2 3])</code> hands back <code>(4 1 2 3)</code>, a seq, not a vector: <code>cons</code> “Returns a new seq where item is the first element and seq is the rest.”<sup class="cite"><a href="https://clojure.org/reference/sequences">[2]</a></sup> A vector is a collection but not itself a seq, so <code>(seq? [1 2 3])</code> is <code>false</code>.</p>
+<p><strong>Lazy.</strong> Functions that return seqs “do so incrementally, as they are consumed”.<sup class="cite"><a href="https://clojure.org/reference/sequences">[2]</a></sup> <code>(range)</code> describes every whole number from 0, but only makes the ones something asks for, such as <code>(take 4 (range))</code>.</p>
+<p><strong>reduce</strong> folds a collection into one value: <code>(reduce + [1 2 3 4])</code> is <code>(+ (+ (+ 1 2) 3) 4)</code>. With a starting value, <code>(reduce conj [] '(3 2 1))</code> pours a list into a vector, in order.</p>
+
+<div class="warn"><strong>Don't type line 73 on its own.</strong> <code>(range)</code> is infinite. In a file it does no harm, but at the REPL the printer will try to show every element. Use <code>(take 4 (range))</code>. (Line 74 is also missing its <code>=&gt;</code>; cosmetic.)</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Start a REPL in <code>clojure/</code> with <code>clj</code>.</li>
+  <li><strong>Predict, then evaluate</strong> lines 55 to 100 of <code>test.clj</code>, one form at a time, skipping line 73. For <code>cons</code> and <code>conj</code>, say the answer <em>and</em> whether it prints with <code>()</code> or <code>[]</code>.</li>
+  <li><strong>Immutability:</strong> type <code>(def v [1 2 3])</code>, then <code>(conj v 4)</code>, then <code>v</code>. Predict the last one first.</li>
+  <li><strong>Break it on purpose:</strong> predict <code>(conj '(1 2 3) 4 5)</code> and <code>(conj [1 2 3] 4 5)</code>, then check.</li>
+  <li><strong>Your turn:</strong> in one form, take the first ten whole numbers, keep the odd ones, square them and add them up. (Expect 165.) Use <code>take</code>, <code>range</code>, <code>filter</code>, <code>odd?</code>, <code>map</code>, <code>#(* % %)</code> and <code>reduce</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can say where <code>conj</code> adds, and chain seq functions into a pipeline.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="Lists grow at the head, so conj adds at the front.">
+    <legend>1. What does <code>(conj '(1 2 3) 4)</code> return?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>(1 2 3 4)</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>[1 2 3 4]</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>(4 1 2 3)</code></label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="A vector is a collection, but not a seq itself.">
+    <legend>2. What does <code>(seq? [1 2 3])</code> return?</legend>
+    <label><input type="radio" name="q2" value="a"> <code>true</code></label>
+    <label><input type="radio" name="q2" value="b"> <code>false</code></label>
+    <label><input type="radio" name="q2" value="c"> <code>nil</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="range is lazy: it produces elements as they are consumed, and take consumes four.">
+    <legend>3. Why does <code>(take 4 (range))</code> finish, when <code>(range)</code> is infinite?</legend>
+    <label><input type="radio" name="q3" value="a"> range makes numbers only when asked</label>
+    <label><input type="radio" name="q3" value="b"> take stops range after four seconds</label>
+    <label><input type="radio" name="q3" value="c"> range always stops at one hundred</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Each step conj-es the next list element onto the end of the vector.">
+    <legend>4. What does <code>(reduce conj [] '(3 2 1))</code> return?</legend>
+    <label><input type="radio" name="q4" value="a"> <code>[1 2 3]</code></label>
+    <label><input type="radio" name="q4" value="b"> <code>(1 2 3)</code></label>
+    <label><input type="radio" name="q4" value="c"> <code>[3 2 1]</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://clojure.org/guides/learn/sequential_colls">Learn Clojure: Sequential Collections</a>. Read the vector and list sections, then skim the <a href="https://clojure.org/reference/sequences">sequences reference</a>'s list of seq functions.</p>
+<p>Keep the <a href="../reference/clojure-tour.html">Clojure tour cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “when would I pick a list over a vector?”, “how does a new vector share structure with the old one?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-forms-the-repl-and-types.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-functions-and-useful-forms.html">Next: 0003 Functions and useful forms</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

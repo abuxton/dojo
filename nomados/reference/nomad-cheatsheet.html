@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Nomad for NomadOS</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">NomadOS · Reference</div>
+  <h1>Nomad for NomadOS</h1>
+  <p class="lede">Agent config, job files, the CLI and the Compose cluster on one sheet, plus the glossary. It grows with each lesson.</p>
+</header>
+
+<h2>Agent roles</h2>
+<pre># server (control plane)
+server {
+  enabled          = true
+  bootstrap_expect = 1
+}
+client {
+  enabled = false
+}
+advertise {
+  rpc = "172.20.0.10:4647"
+}
+
+# client (runs tasks)
+client {
+  enabled = true
+  server_join {
+    retry_join = ["172.20.0.10:4647"]
+  }
+}
+server {
+  enabled = false
+}</pre>
+<table>
+  <tr><th>Key</th><th>Notes</th></tr>
+  <tr><td><code>datacenter</code>, <code>region</code></td><td>Groupings of clients. Here <code>dc1</code> in <code>global</code>.</td></tr>
+  <tr><td><code>data_dir</code></td><td>Agent state; must be an absolute path.</td></tr>
+  <tr><td><code>bind_addr</code></td><td>Default <code>0.0.0.0</code>. Then the default private interface's IP is advertised.</td></tr>
+  <tr><td><code>name</code></td><td>Node name; defaults to the hostname.</td></tr>
+  <tr><td><code>ports</code></td><td><code>http</code> 4646 (API and UI), <code>rpc</code> 4647 (agents and servers), <code>serf</code> 4648 (gossip).</td></tr>
+  <tr><td><code>bootstrap_expect</code></td><td>Servers to wait for. 3 or 5 in production; 1 has no fault tolerance.</td></tr>
+  <tr><td><code>retry_max</code></td><td>Join attempts before exit code 1; 0 = forever. <code>retry_interval</code> default 30s.</td></tr>
+  <tr><td><code>options</code></td><td>Free-form map: <code>driver.allowlist</code>, <code>driver.denylist</code>, <code>user.denylist</code>, <code>user.checked_drivers</code>.</td></tr>
+</table>
+<p><code>-config=&lt;dir&gt;</code> loads every <code>.hcl</code> and <code>.json</code> file in it (not recursively), merged in lexicographical order. Sources: <a href="https://developer.hashicorp.com/nomad/docs/configuration">configuration</a>, <a href="https://developer.hashicorp.com/nomad/docs/configuration/server">server</a>, <a href="https://developer.hashicorp.com/nomad/docs/configuration/client">client</a>, <a href="https://developer.hashicorp.com/nomad/docs/configuration/server_join">server_join</a>.</p>
+
+<h2>Turning on raw_exec</h2>
+<pre>plugin "raw_exec" {          # current way (Nomad 0.9 and later)
+  config {
+    enabled = true
+  }
+}
+# legacy, deprecated, in client { options = { ... } }:
+#   "driver.raw_exec.enable" = "1"
+# not a real key (used in config/nomad-client.hcl):
+#   "raw_exec.enable" = "1"</pre>
+<p><code>-dev</code> mode turns it on for you. Source: <a href="https://developer.hashicorp.com/nomad/docs/drivers/raw_exec">raw_exec driver</a>.</p>
+
+<h2>Job file shape</h2>
+<pre>job "NAME" {
+  type        = "service"   # or batch, system, sysbatch
+  datacenters = ["dc1"]     # default ["*"]
+  group "G" {
+    count = 1               # default 1
+    restart {
+      attempts = 2
+      interval = "30m"
+      delay    = "15s"
+      mode     = "fail"
+    }
+    task "T" {
+      driver = "raw_exec"
+      config {
+        command = "/bin/bash"
+        args    = ["-c", "echo hi"]
+      }
+      resources {
+        cpu    = 100            # MHz (default)
+        memory = 300            # MB (default)
+      }
+      logs {
+        max_files     = 10      # count (default)
+        max_file_size = 10      # MB (default)
+      }
+    }
+  }
+}</pre>
+<table>
+  <tr><th>Type</th><th>Use it for</th></tr>
+  <tr><td><code>service</code></td><td>Long-lived; should never go down. The default.</td></tr>
+  <tr><td><code>batch</code></td><td>Runs until it exits successfully.</td></tr>
+  <tr><td><code>system</code></td><td>One copy on every eligible client, including clients that join later.</td></tr>
+  <tr><td><code>sysbatch</code></td><td>Every eligible client, run to completion, not restarted after success.</td></tr>
+</table>
+<table>
+  <tr><th>Restart defaults</th><th>attempts</th><th>interval</th><th>delay</th><th>mode</th></tr>
+  <tr><td>batch</td><td>3</td><td>24h</td><td>15s</td><td>fail</td></tr>
+  <tr><td>service, system</td><td>2</td><td>30m</td><td>15s</td><td>fail</td></tr>
+</table>
+<p><code>mode = "fail"</code>: stop restarting once attempts are used. <code>mode = "delay"</code>: wait another interval, then keep trying. Sources: <a href="https://developer.hashicorp.com/nomad/docs/job-specification/job">job</a>, <a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">schedulers</a>, <a href="https://developer.hashicorp.com/nomad/docs/job-specification/restart">restart</a>, <a href="https://developer.hashicorp.com/nomad/docs/job-specification/resources">resources</a>, <a href="https://developer.hashicorp.com/nomad/docs/job-specification/logs">logs</a>.</p>
+
+<h2>CLI</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>nomad agent -dev</code></td><td>One agent, server and client together.</td></tr>
+  <tr><td><code>nomad config validate &lt;file&gt;</code></td><td>Checks agent config without starting an agent.</td></tr>
+  <tr><td><code>nomad job validate &lt;file&gt;</code></td><td>Checks a job file for syntax and validation errors.</td></tr>
+  <tr><td><code>nomad job run &lt;file&gt;</code></td><td>Submits or updates a job. Exit 0 placed, 2 placement failed, 1 other error.</td></tr>
+  <tr><td><code>nomad job status [job]</code></td><td>Jobs, or one job and its allocations.</td></tr>
+  <tr><td><code>nomad alloc logs -job &lt;job&gt; &lt;task&gt;</code></td><td>A task's stdout. <code>-f</code> follow, <code>-stderr</code> for stderr.</td></tr>
+  <tr><td><code>nomad job stop -purge &lt;job&gt;</code></td><td>Stops the job and removes it from the system.</td></tr>
+  <tr><td><code>nomad node status</code>, <code>nomad server members</code></td><td>Clients, and servers.</td></tr>
+</table>
+<p>In this course, prefix each with <code>docker exec nomados-dev</code> (dev mode) or <code>docker exec nomad-client-1</code> (cluster).</p>
+
+<h2>The Docker side</h2>
+<table>
+  <tr><th>Thing</th><th>Notes</th></tr>
+  <tr><td><code>docker compose config</code></td><td>Validates and prints the Compose file. Checks shape, not whether the network works.</td></tr>
+  <tr><td><code>cgroup: host</code></td><td>The real Compose attribute. <code>cgroupns</code> (in this folder's file) is rejected.</td></tr>
+  <tr><td><code>depends_on: … condition: service_healthy</code></td><td>Wait for the dependency's <code>healthcheck</code> to pass.</td></tr>
+  <tr><td><code>ipv4_address</code></td><td>Static IP; the network's <code>ipam</code> subnet must cover it.</td></tr>
+  <tr><td><code>EXPOSE</code></td><td>Documents a port. <code>-p</code> / <code>ports:</code> publishes it.</td></tr>
+  <tr><td><code>HEALTHCHECK</code></td><td>Defaults: interval 30s, timeout 30s, start period 0s, retries 3.</td></tr>
+  <tr><td><code>exec cmd | tee log</code></td><td>Each pipeline part is its own subshell: <code>exec</code> doesn't replace the script.</td></tr>
+</table>
+<p>Sources: <a href="https://docs.docker.com/reference/compose-file/container-spec/">container spec</a>, <a href="https://docs.docker.com/reference/compose-file/workload-spec/">workload spec</a>, <a href="https://docs.docker.com/reference/dockerfile/">Dockerfile</a>, <a href="https://www.gnu.org/software/bash/manual/html_node/Pipelines.html">bash pipelines</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Init / PID 1</dt><dd>The first process the kernel starts. Everything else descends from it. Usually systemd; in NomadOS, <code>nomadinit</code>.</dd>
+  <dt>NomadOS (Nomad Init)</dt><dd>John Boero's experimental minimal Linux image that boots straight into a Nomad agent. Not supported by HashiCorp.</dd>
+  <dt>Agent</dt><dd>The long-lived <code>nomad agent</code> process. Its config makes it a server, a client, or both (<code>-dev</code>).</dd>
+  <dt>Server</dt><dd>“The brains of the cluster”: accepts jobs, manages clients, computes placements.</dd>
+  <dt>Client / node</dt><dd>An agent that runs tasks on a machine. “Node” is the more generic word for a machine running a client.</dd>
+  <dt>Datacenter, region</dt><dd>A datacenter is “an abstract grouping of clients within a region”. Regions are fully independent.</dd>
+  <dt>Bootstrapping</dt><dd>Servers wait until <code>bootstrap_expect</code> servers have joined before bootstrapping the cluster.</dd>
+  <dt>Gossip (Serf)</dt><dd>The protocol agents use for cluster membership, on port 4648.</dd>
+  <dt>Job</dt><dd>“A specification provided by users that declares a workload for Nomad.”</dd>
+  <dt>Task group</dt><dd>“A set of tasks that must be run together.” The unit that gets placed.</dd>
+  <dt>Task</dt><dd>“The smallest unit of work in Nomad.”</dd>
+  <dt>Driver</dt><dd>“The basic means of executing your Tasks”: <code>raw_exec</code>, <code>exec</code>, Docker, Podman…</dd>
+  <dt>Allocation</dt><dd>“A mapping between a task group in a job and a client node.”</dd>
+  <dt>Evaluation</dt><dd>“The mechanism by which Nomad makes scheduling decisions.” <code>job run</code> creates one.</dd>
+  <dt>Scheduler</dt><dd>Chooses where allocations go. Picked by the job's <code>type</code>.</dd>
+</dl>
+<p>Definitions in quotes: <a href="https://developer.hashicorp.com/nomad/docs/glossary">Nomad glossary</a> and <a href="https://developer.hashicorp.com/nomad/docs/concepts/architecture">architecture</a>.</p>
+
+<nav class="course"><a href="../lessons/0001-nomad-where-init-used-to-be.html">0001 Nomad as init</a> <a href="../lessons/0002-server-and-client-agents.html">0002 Agents</a> <a href="../lessons/0003-batch-and-system-jobs.html">0003 Jobs</a> <a href="../../index.html">All courses</a></nav>
+</main>
+</body>
+</html>

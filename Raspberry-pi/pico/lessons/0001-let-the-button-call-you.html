@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>0001 · Let the button call you</title>
-<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../../../common/teach/assets/style.css">
 </head>
 <body>
 <main>
@@ -50,7 +50,7 @@
   <fieldset data-answer="c" data-why="Pin.irq passes the Pin that fired, and nothing else.">
     <legend>1. What does MicroPython pass to a pin's handler?</legend>
     <label><input type="radio" name="q1" value="a"> The time now, measured in whole milliseconds</label>
-    <label><input type="radio" name="q1" value="b"> The pin's new value, a zero or one</label>
+    <label><input type="radio" name="q1" value="b"> The pin's new value, zero or one</label>
     <label><input type="radio" name="q1" value="c"> The Pin object whose edge just fired</label>
   </fieldset>
   <fieldset data-answer="a" data-why="A hard handler runs at once, while the heap may be locked, so it can't allocate.">
@@ -62,7 +62,7 @@
   <fieldset data-answer="b" data-why="Interrupts catch every edge, bounces included. Slow polling skipped over them.">
     <legend>3. Why does the IRQ version need debouncing when the 20 ms polling version didn't?</legend>
     <label><input type="radio" name="q3" value="a"> Interrupts make the button contacts bounce</label>
-    <label><input type="radio" name="q3" value="b"> Interrupts see every edge, including bounces</label>
+    <label><input type="radio" name="q3" value="b"> Interrupts see every single edge, including bounces</label>
     <label><input type="radio" name="q3" value="c"> Interrupts only work with pull-up resistors</label>
   </fieldset>
   <fieldset data-answer="c" data-why="With a pull-up, a press pulls the pin from 1 to 0: a falling edge.">
@@ -84,6 +84,6 @@
   <a href="0002-timers-do-the-waiting.html">Next: 0002 Timers do the waiting</a>
 </nav>
 </main>
-<script src="../assets/quiz.js"></script>
+<script src="../../../common/teach/assets/quiz.js"></script>
 </body>
 </html>

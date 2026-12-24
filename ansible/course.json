@@ -1,0 +1,19 @@
+{
+  "title": "Ansible Dojo (and an Oscar PE lab)",
+  "subject": "Infrastructure",
+  "summary": "Install Ansible today, write a first playbook against localhost, push vs pull, and read an old Vagrant + Oscar Puppet Enterprise lab.",
+  "mission": "Configure machines from code I can read and re-run, starting with my own laptop, and decide whether the old Puppet Enterprise lab is worth reviving.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Install Ansible, and find its config", "file": "lessons/0001-install-ansible-and-find-its-config.html",
+     "summary": "pipx/pip vs easy_install, ansible vs ansible-core, ansible.cfg lookup order", "code": ["install.sh", "data/ansible.cfg", "README.md"]},
+    {"id": "0002", "title": "Push, pull, and a first playbook", "file": "lessons/0002-push-pull-and-a-first-playbook.html",
+     "summary": "Plays, tasks, modules, check mode, ansible-pull", "code": ["playbooks/notes.md", "exercises/0002_local.yml"]},
+    {"id": "0003", "title": "Read the Oscar lab before you run it", "file": "lessons/0003-read-the-oscar-lab.html",
+     "summary": "Vagrantfile, Oscar config files, a YAML bug, what reviving it takes", "code": ["Vagrantfile", "config/vms.yaml", "config/roles.yaml", "config/pe_build.yaml"]}
+  ],
+  "reference": [
+    {"title": "Ansible and the Oscar lab", "file": "reference/ansible-and-oscar.html"}
+  ]
+}

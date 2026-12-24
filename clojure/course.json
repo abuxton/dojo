@@ -1,0 +1,18 @@
+{
+  "title": "Clojure from the REPL up",
+  "subject": "Languages",
+  "summary": "A 2015 \"learn Clojure in Y minutes\" tour, worked through section by section at a REPL.",
+  "mission": "Write small, correct Clojure programs with immutable data at a REPL, without leaning on a crib sheet.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Forms, the REPL and types", "file": "lessons/0001-forms-the-repl-and-types.html", "summary": "Install, clj, evaluation, Java types, quote and eval", "code": ["test.clj"]},
+    {"id": "0002", "title": "Collections and sequences", "file": "lessons/0002-collections-and-sequences.html", "summary": "Vectors, lists, seqs, laziness, conj, map, filter, reduce", "code": ["test.clj"]},
+    {"id": "0003", "title": "Functions and useful forms", "file": "lessons/0003-functions-and-useful-forms.html", "summary": "fn, defn, #(), arities, variadics, if, do, let", "code": ["test.clj"]},
+    {"id": "0004", "title": "Maps and sets", "file": "lessons/0004-maps-and-sets.html", "summary": "Keywords, lookups, assoc, dissoc, sets as functions", "code": ["test.clj"]},
+    {"id": "0005", "title": "Namespaces and Java", "file": "lessons/0005-namespaces-and-java.html", "summary": "require, ns, aliases, Java constructors, methods, doto", "code": ["test.clj"]}
+  ],
+  "reference": [
+    {"title": "Clojure tour cheat sheet", "file": "reference/clojure-tour.html"}
+  ]
+}

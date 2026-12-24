@@ -107,3 +107,19 @@ dl.glossary dd { margin: 0.1rem 0 0 1.2rem; }
   h2 { break-after: avoid; }
   pre, table, dl { break-inside: avoid; }
 }
+
+/* Umbrella board (index.html, built by common/teach/build_board.py) */
+body.board main { max-width: 64rem; }
+.board-group { margin-top: 2.5rem; }
+.board-group > h2 { border-bottom: 1px solid var(--rule); padding-bottom: 0.3rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card { border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem 0.8rem; background: #fff; }
+.card h3 { margin: 0 0 0.3rem; font-size: 1.1rem; }
+.card h3 a { text-decoration: none; }
+.card p.summary { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.92rem; }
+.card ol { margin: 0; padding-left: 1.4rem; font-size: 0.9rem; }
+.card ol li { margin: 0.15rem 0; }
+.card .meta { font: 0.75rem/1.4 system-ui, sans-serif; color: var(--muted); margin-top: 0.7rem; display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.badge { font: 600 0.65rem/1 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.2rem 0.35rem; border-radius: 3px; background: var(--code-bg); color: var(--muted); }
+.badge.draft { background: #fff4d6; color: #8a5a00; }
+@media print { .cards { display: block; } .card { break-inside: avoid; margin-bottom: 0.8rem; } }

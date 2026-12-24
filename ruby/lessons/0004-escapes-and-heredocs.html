@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Escapes and heredocs</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0004 · about 15 minutes</div>
+  <h1>Escapes and heredocs</h1>
+  <p class="lede">Write tabs, newlines and backslashes on purpose, and print a block of many lines with a heredoc.</p>
+</header>
+
+<p><strong>Mission link:</strong> help text, a menu, a small report: real scripts print blocks of text, not single lines. Escapes and heredocs are how you lay them out without a <code>puts</code> per line.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>What does <code>"-" * 5</code> give? Why does <code>"%s %s" % ["a"]</code> fail? What's the one difference between <code>print</code> and <code>puts</code>? (<a href="0003-strings-that-build-themselves.html">Lesson 0003</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex9.rb"><code>ex9.rb</code></a> and <a href="../ex10.rb"><code>ex10.rb</code></a>.</p>
+<pre>months = "Jan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug"
+
+puts &lt;&lt;PARAGRAPH
+There's something going on here.
+With the PARAGRAPH thing
+...
+PARAGRAPH</pre>
+<pre>tabby_cat = "\tI'm tabbed in."
+backslash_cat = "I'm \\ a \\ cat."
+
+fat_cat = &lt;&lt;MY_HEREDOC
+I'll do a list:
+\t* Cat food
+...
+MY_HEREDOC</pre>
+<p>(The “…” lines are trimmed here; see the files for every line.)</p>
+
+<h2>The idea</h2>
+<p><strong>Escapes</strong> are a backslash and a character that stand for something you can't easily type. In double-quoted strings Ruby understands <code>\n</code> (newline), <code>\t</code> (tab), <code>\\</code> (a backslash), <code>\s</code> (space), <code>\e</code> (escape) and more, including octal <code>\nnn</code>, hex <code>\xnn</code> and Unicode <code>\u{…}</code>. “Any other character following a backslash is interpreted as the character itself.”<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">[1]</a></sup> Your ex10 extra-credit table lists these, and it had to double every backslash so they'd print instead of acting.</p>
+<p><strong>A heredoc</strong> starts with <code>&lt;&lt;IDENT</code>. The text begins on the next line and ends at a line that starts with <code>IDENT</code>. Like a double-quoted string, it “allows interpolation and escaped characters”, which is why <code>\t</code> in <code>fat_cat</code> became a real tab.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">[1]</a></sup></p>
+<table>
+  <tr><th>Opener</th><th>Closing word</th><th>Content</th></tr>
+  <tr><td><code>&lt;&lt;IDENT</code></td><td>at the start of a line</td><td>kept exactly</td></tr>
+  <tr><td><code>&lt;&lt;-IDENT</code></td><td>may be indented</td><td>kept exactly</td></tr>
+  <tr><td><code>&lt;&lt;~IDENT</code></td><td>may be indented</td><td>smallest indent removed from every line</td></tr>
+  <tr><td><code>&lt;&lt;'IDENT'</code></td><td>as above</td><td>no interpolation, no escapes</td></tr>
+</table>
+<div class="note">Your ex9 comment records an experiment: commenting out the <code>puts &lt;&lt;PARAGRAPH</code> line made Ruby “spit its dummy”. That's expected. Without the opener, the following lines are plain Ruby code, and <code>There's something going on here.</code> isn't valid Ruby. The error quoted in the comment (“expecting $end”) is from an older Ruby; Ruby 3.3 says “unexpected local variable or method, expecting end-of-input”.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ruby/</code>:
+<pre>ruby ex9.rb
+ruby ex10.rb</pre>
+  Find the line in ex10's output where the source had <code>\n</code> in the middle of a heredoc line (<code>Catnip\n\t* Grass</code>).</li>
+  <li><strong>Break it on purpose:</strong> repeat your ex9 experiment in a scratch copy:
+<pre>sed 's/^puts &lt;&lt;PARAGRAPH/#&amp;/' ex9.rb &gt; ../tmp/ruby/ex9.rb
+ruby ../tmp/ruby/ex9.rb</pre>
+  Ruby 3.3 lists several complaints. Read the first one: it's the line where the text stopped being valid Ruby.</li>
+  <li><strong>Your turn:</strong> in <code>../tmp/ruby/heredoc.rb</code>, write an indented <code>&lt;&lt;~MENU</code> that interpolates a variable, then the same text with <code>&lt;&lt;~'MENU'</code>. Run both and compare.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can print a laid-out block of text from one string, and choose whether Ruby fills in the <code>#{}</code> parts.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="\\ is an escaped backslash, so each pair prints as one.">
+    <legend>1. How many backslashes does <code>puts "a \\ b"</code> print?</legend>
+    <label><input type="radio" name="q1" value="a"> Two, exactly as typed</label>
+    <label><input type="radio" name="q1" value="b"> One, the pair escapes</label>
+    <label><input type="radio" name="q1" value="c"> None, they are dropped</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The squiggly heredoc removes the smallest indentation from every line.">
+    <legend>2. What does <code>&lt;&lt;~</code> add over <code>&lt;&lt;-</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> It turns off every escape sequence</label>
+    <label><input type="radio" name="q2" value="b"> It lets the closing word indent</label>
+    <label><input type="radio" name="q2" value="c"> It strips the shared leading indentation</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Quoting the opening identifier with single quotes disables interpolation and escaping.">
+    <legend>3. Inside <code>&lt;&lt;'END'</code>, what does <code>#{x}</code> print?</legend>
+    <label><input type="radio" name="q3" value="a"> The four characters as typed</label>
+    <label><input type="radio" name="q3" value="b"> The current value of x</label>
+    <label><input type="radio" name="q3" value="c"> A syntax error from Ruby</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">Ruby 3.3 docs: Literals</a>, the “Here Document Literals” section, and the escape list under “Strings”.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does <code>\a</code> sometimes make my terminal beep?”, or “can I call a method on a heredoc, like <code>&lt;&lt;~X.upcase</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0003-strings-that-build-themselves.html">Previous: 0003 Strings that build themselves</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0005-input-from-outside.html">Next: 0005 Input from outside</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

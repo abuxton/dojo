@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Install Ansible, and find its config</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ansible · Lesson 0001 · about 15 minutes</div>
+  <h1>Install Ansible, and find its config</h1>
+  <p class="lede">Replace <code>install.sh</code>'s old install with today's, and say for certain which <code>ansible.cfg</code> a run is using.</p>
+</header>
+
+<p><strong>Mission link:</strong> before Ansible can configure anything from code, it has to be installed cleanly and you have to know which settings it is reading. Both of this folder's Ansible files are about exactly that, and both have aged.</p>
+
+<h2>The code you wrote</h2>
+<p><a href="../install.sh"><code>install.sh</code></a>, its first three lines:</p>
+<pre>#! /usr/bin
+sudo easy_install pip
+sudo pip install ansible</pre>
+<p>The two lines after those are comments: a compiler workaround for OS X Mavericks. And <a href="../data/ansible.cfg"><code>data/ansible.cfg</code></a>, which is a single comment:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">#ansible config file example http://docs.ansible.com/ansible/intro_configuration.html</pre>
+
+<h2>Installing: then and now</h2>
+<p>The script installs pip with Easy Install, then Ansible with pip, both as root. The setuptools project is blunt about the first step: “Easy Install is deprecated. Do not use it. Instead use pip.”<sup class="cite"><a href="https://setuptools.pypa.io/en/latest/deprecated/easy_install.html">[1]</a></sup></p>
+<p>The current install guide gives two routes. Use <strong>pipx</strong>, which “installs and runs end-user Python applications in isolated environments”,<sup class="cite"><a href="https://pipx.pypa.io/stable/">[2]</a></sup> when your system won't let pip install packages; otherwise use pip for your own user:<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html">[3]</a></sup></p>
+<pre>pipx install --include-deps ansible
+python3 -m pip install --user ansible</pre>
+<p>Neither uses <code>sudo</code>. There are two packages to choose from: <code>ansible-core</code>, “a minimalist language and runtime package containing a set of built-in modules and plugins”, and <code>ansible</code>, “a much larger ‘batteries included’ package”.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html">[3]</a></sup> The machine that runs Ansible, the <strong>control node</strong>, can be “nearly any UNIX-like machine with Python installed”, macOS included.<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html">[3]</a></sup></p>
+<p>On the Mac this course was written on, Ansible already came from Homebrew: <code>ansible --version</code> reports <code>ansible [core 2.22.1]</code> from <code>/opt/homebrew/Cellar/ansible/15.1.0</code>. That is the <code>ansible</code> package (version 15.1.0) wrapping <code>ansible-core</code> 2.22.1.</p>
+
+<div class="note"><strong>Out of date in the code.</strong> <code>install.sh</code> uses Easy Install (deprecated) and <code>sudo pip</code>. Its first line, <code>#! /usr/bin</code>, names a directory rather than a shell such as <code>/bin/sh</code>. The links in <code>data/ansible.cfg</code> and the README (<code>docs.ansible.com/ansible/intro_*.html</code>) now return 404. Leave the files as a record; use the commands above instead, and <strong>don't run <code>install.sh</code></strong>.</div>
+
+<h2>Which config wins</h2>
+<p>Ansible looks for a config file in this order and “will process the above list and use the first file found, all others are ignored”:<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html">[4]</a></sup></p>
+<ol>
+  <li><code>ANSIBLE_CONFIG</code>, the environment variable, if set</li>
+  <li><code>ansible.cfg</code> in the current directory</li>
+  <li><code>~/.ansible.cfg</code> in your home directory</li>
+  <li><code>/etc/ansible/ansible.cfg</code></li>
+</ol>
+<p>So <code>data/ansible.cfg</code> is used only when you point at it, or run from inside <code>data/</code>. One safety rule: Ansible “will not automatically load a config file from the current working directory if the directory is world-writable.”<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html">[4]</a></sup></p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ansible/</code>, ask Ansible what it is and which config it found:
+<pre>ansible --version</pre>
+  Read the <code>config file =</code> line. Here it was <code>~/.ansible.cfg</code> (rule 3), because <code>ansible/</code> has no <code>ansible.cfg</code> of its own.</li>
+  <li>Point it at the course's file and list only the settings that differ from the defaults:
+<pre>ANSIBLE_CONFIG=data/ansible.cfg ansible-config dump --only-changed</pre>
+  You should see <code>CONFIG_FILE() = …/ansible/data/ansible.cfg</code> and little else (perhaps <code>EDITOR</code> or <code>PAGER</code> from your environment): the file holds only a comment, so it changes nothing.</li>
+  <li><strong>Break it on purpose:</strong> predict the <code>config file =</code> line, then run <code>cd data &amp;&amp; ansible --version; cd ..</code>. Rule 2 now applies.</li>
+  <li><strong>Your turn:</strong> write a full, commented-out example config into the repo's scratch folder, not over the original:<sup class="cite"><a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html">[4]</a></sup>
+<pre>ansible-config init --disabled &gt; ../tmp/ansible.cfg</pre>
+  Here that gave 980 lines, starting with <code>[defaults]</code>. Find one setting you'd change, and say why.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a modern Ansible install, and a one-line way to prove which config a run reads.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Rule 1: ANSIBLE_CONFIG is checked before anything else, and the first file found wins.">
+    <legend>1. <code>ANSIBLE_CONFIG</code> is set, and there's also an <code>ansible.cfg</code> in the current directory. Which is used?</legend>
+    <label><input type="radio" name="q1" value="a"> The current directory's file, merged with yours</label>
+    <label><input type="radio" name="q1" value="b"> The file named by the environment variable</label>
+    <label><input type="radio" name="q1" value="c"> Whichever file was changed most recently today</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="setuptools says Easy Install is deprecated: do not use it, use pip.">
+    <legend>2. Why not run <code>install.sh</code> today?</legend>
+    <label><input type="radio" name="q2" value="a"> It installs Ansible's network modules only</label>
+    <label><input type="radio" name="q2" value="b"> It only works on Windows hosts</label>
+    <label><input type="radio" name="q2" value="c"> It relies on deprecated Easy Install</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="ansible-core is the minimal runtime; ansible is the batteries-included package built on it.">
+    <legend>3. What's the difference between <code>ansible-core</code> and <code>ansible</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> Core is minimal; ansible is batteries included</label>
+    <label><input type="radio" name="q3" value="b"> Core is paid for; ansible is free</label>
+    <label><input type="radio" name="q3" value="c"> Core runs agents; ansible runs without them</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="--only-changed lists the settings that differ from the defaults, and CONFIG_FILE shows the file in use.">
+    <legend>4. Which command shows only the settings your config actually changes?</legend>
+    <label><input type="radio" name="q4" value="a"> <code>ansible-config init --disabled</code></label>
+    <label><input type="radio" name="q4" value="b"> <code>ansible-config dump --only-changed</code></label>
+    <label><input type="radio" name="q4" value="c"> <code>ansible --version --verbose</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html">Ansible docs: Installing Ansible</a>. Read the sections on choosing a package and installing with pipx. Then skim the top of <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html">Ansible configuration settings</a>, as far as “The configuration file”.</p>
+<p>Keep the <a href="../reference/ansible-and-oscar.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “should I install with pipx or keep the Homebrew Ansible?”, or “which settings in the generated <code>ansible.cfg</code> matter for a laptop?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-push-pull-and-a-first-playbook.html">Next: 0002 Push, pull, and a first playbook</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

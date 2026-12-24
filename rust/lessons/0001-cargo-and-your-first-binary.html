@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Cargo and your first binary</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Rust · Lesson 0001 · about 15 minutes</div>
+  <h1>Cargo and your first binary</h1>
+  <p class="lede">Know what Cargo builds from <code>hello_world/</code>, where it puts it, and what each file in the crate is for.</p>
+</header>
+
+<p><strong>Mission link:</strong> every tool you build in this course, the web server and the ping probe included, is a Cargo crate. Once you can read a <code>Cargo.toml</code> and find the binary it makes, the other two crates stop being magic.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../hello_world/src/main.rs"><code>hello_world/src/main.rs</code></a> and <a href="../hello_world/Cargo.toml"><code>hello_world/Cargo.toml</code></a>:</p>
+<pre>fn main() {
+    println!("Salut, monde!");
+}</pre>
+<pre>[package]
+name = "hello"
+version = "0.1.1"
+edition = "2024"
+
+[dependencies]</pre>
+
+<h2>The idea</h2>
+<p><strong><code>fn main</code></strong> is the entry point: “It is always the first code that runs in every executable Rust program.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch01-02-hello-world.html">[1]</a></sup> The <code>!</code> in <code>println!</code> means you're calling a <strong>macro</strong>, not a function; “macros don't always follow the same rules as functions.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch01-02-hello-world.html">[1]</a></sup></p>
+<p><strong><code>Cargo.toml</code></strong> is the manifest. The three lines under <code>[package]</code> are “the name, the version, and the edition of Rust to use.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch01-03-hello-cargo.html">[2]</a></sup> The <code>name</code> is also “the default name of inferred lib and bin targets”,<sup class="cite"><a href="https://doc.rust-lang.org/cargo/reference/manifest.html">[3]</a></sup> so this crate lives in a folder called <code>hello_world</code> but builds a program called <code>hello</code>.</p>
+<p><strong>Cargo's commands</strong>:<sup class="cite"><a href="https://doc.rust-lang.org/book/ch01-03-hello-cargo.html">[2]</a></sup></p>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>cargo build</code></td><td>Compiles a debug build into <code>target/debug/</code></td></tr>
+  <tr><td><code>cargo run</code></td><td>Builds if needed, then runs the binary</td></tr>
+  <tr><td><code>cargo check</code></td><td>Checks it compiles, without making an executable (faster)</td></tr>
+  <tr><td><code>cargo build --release</code></td><td>Optimised build into <code>target/release/</code></td></tr>
+</table>
+<p>The first build also writes <strong><code>Cargo.lock</code></strong>, which “keeps track of the exact versions of dependencies in your project.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch01-03-hello-cargo.html">[2]</a></sup> In this folder, <a href="../.gitignore"><code>rust/.gitignore</code></a> ignores both <code>target</code> and <code>Cargo.lock</code>, so neither is committed.</p>
+
+<div class="note"><strong>Worth knowing about this repo:</strong> the <code>.gitignore</code> comment says to keep <code>Cargo.lock</code> out for libraries but commit it for executables. All three crates here are executables, yet the lock file is ignored. That's a choice to revisit, not a bug that stops anything.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From the repo root:
+<pre>cd rust/hello_world
+cargo run</pre>
+  You should see <code>Salut, monde!</code>. Then list what Cargo made: <code>ls target/debug/</code>. The binary is called <code>hello</code>, not <code>hello_world</code>. Run it directly: <code>./target/debug/hello</code>.</li>
+  <li><strong>Break it on purpose:</strong> predict first. If you delete the <code>!</code> from <code>println!</code>, does the compiler complain about a missing function or a missing macro? Try it in a scratch copy:
+<pre>cp -r ../hello_world ../../tmp/hello-scratch
+cd ../../tmp/hello-scratch
+cargo check</pre>
+  Edit <code>src/main.rs</code> in the copy, run <code>cargo check</code>, and read the error.</li>
+  <li><strong>The flow, with cargo-make.</strong> <a href="../Makefile.toml"><code>rust/Makefile.toml</code></a> defines a <code>my-flow</code> task that runs <code>format</code>, <code>build</code> and <code>test</code>, and <code>build</code> and <code>test</code> each depend on <code>clean</code>. cargo-make says “The same task will never be executed twice”, so <code>clean</code> runs once.<sup class="cite"><a href="https://sagiegurari.github.io/cargo-make/">[4]</a></sup> Run it from a crate folder, pointing at the shared file. Back at the repo root:
+<pre>cd rust/hello_world
+cargo make --makefile ../Makefile.toml my-flow</pre>
+  (Install it once with <code>cargo install --force cargo-make</code>.<sup class="cite"><a href="https://sagiegurari.github.io/cargo-make/">[4]</a></sup>)</li>
+  <li><strong>Your turn:</strong> in your scratch copy, change <code>name</code> in <code>Cargo.toml</code> to <code>salut</code> and run <code>cargo build</code>. Before you look, say what the new file in <code>target/debug/</code> will be called.</li>
+</ol>
+
+<div class="warn"><strong>Known issue:</strong> <code>Makefile.toml</code> sits in <code>rust/</code>, but since the crates moved into their own folders (commit <code>e377405</code>) there's no <code>Cargo.toml</code> in <code>rust/</code>. Running <code>cargo make my-flow</code> from <code>rust/</code> fails with “could not find <code>Cargo.toml</code>”. Run it from a crate folder with <code>--makefile ../Makefile.toml</code>, as above. Also, the <code>format</code> task uses <code>--emit=files</code>, so it rewrites your source files; all three crates were already formatted when this lesson was written.</div>
+
+<div class="win"><strong>Your win:</strong> given any crate folder, you can say what Cargo will build, what it will be called, and where to find it.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The package name is the default bin target name, so target/debug/hello.">
+    <legend>1. After <code>cargo build</code> in <code>hello_world/</code>, where is the program?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>target/debug/hello_world</code>, named after the folder</label>
+    <label><input type="radio" name="q1" value="b"> <code>target/debug/hello</code>, named after the package</label>
+    <label><input type="radio" name="q1" value="c"> <code>target/release/hello</code>, the optimised default build</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="cargo check confirms the code compiles but skips producing an executable, so it's quicker.">
+    <legend>2. Which command checks the code compiles without making an executable?</legend>
+    <label><input type="radio" name="q2" value="a"> <code>cargo run</code></label>
+    <label><input type="radio" name="q2" value="b"> <code>cargo build</code></label>
+    <label><input type="radio" name="q2" value="c"> <code>cargo check</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The ! marks a macro call. Without it, Rust looks for a function called println.">
+    <legend>3. What does the <code>!</code> in <code>println!</code> tell you?</legend>
+    <label><input type="radio" name="q3" value="a"> It is a macro, not a function</label>
+    <label><input type="radio" name="q3" value="b"> It always panics when the printing fails</label>
+    <label><input type="radio" name="q3" value="c"> It prints the line to standard error</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Cargo.lock records the exact dependency versions. Cargo manages it for you.">
+    <legend>4. What is <code>Cargo.lock</code> for?</legend>
+    <label><input type="radio" name="q4" value="a"> Stopping two builds running at once</label>
+    <label><input type="radio" name="q4" value="b"> Recording the exact versions of dependencies</label>
+    <label><input type="radio" name="q4" value="c"> Listing files that git should ignore</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch01-03-hello-cargo.html">The Rust Book, 1.3 Hello, Cargo!</a>. Read it all; it's short, and the “Building for Release” part explains <code>target/release</code>.</p>
+<p>Keep the <a href="../reference/rust-tools-and-std.html">cheat sheet and glossary</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “should a binary crate commit its <code>Cargo.lock</code>?”, or “what changes between the 2021 and 2024 editions?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-a-web-server-from-std.html">Next: 0002 A web server from the standard library</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

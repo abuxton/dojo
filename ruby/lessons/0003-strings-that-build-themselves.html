@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Strings that build themselves</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0003 · about 15 minutes</div>
+  <h1>Strings that build themselves</h1>
+  <p class="lede">Put values into text four ways (<code>#{}</code>, <code>+</code>, <code>*</code> and <code>%</code>) and choose <code>print</code> or <code>puts</code> on purpose.</p>
+</header>
+
+<p><strong>Mission link:</strong> a report is mostly text with numbers dropped in. This is the lesson where your scripts stop printing fixed sentences and start printing results.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>What does <code>100 - 25 * 3 % 4</code> give, and why? What does <code>1 / 4</code> give? Which quotes do you need for <code>#{...}</code> to work? (<a href="0001-printing-and-comments.html">0001</a>, <a href="0002-numbers-and-operators.html">0002</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex6.rb"><code>ex6.rb</code></a>, <a href="../ex7.rb"><code>ex7.rb</code></a> and <a href="../ex8.rb"><code>ex8.rb</code></a>.</p>
+<pre>y = "Those who know #{binary} and those who #{do_not}."
+joke_evaluation = "Isn't that joke so funny?! #{hilarious}"
+puts w + e</pre>
+<pre>puts "Its fleece was white as %s." % 'snow'
+puts "." * 10  # what'd that do?
+print end1 + end2 + end3 + end4 + end5 + end6
+puts end7 + end8 + end9 + end10 + end11 + end12</pre>
+<pre>formatter = "%s %s %s %s"
+puts formatter % [1, 2, 3, 4]
+puts formatter % [formatter, formatter, formatter, formatter]</pre>
+
+<h2>The idea</h2>
+<table>
+  <tr><th>Tool</th><th>What it does</th></tr>
+  <tr><td><code>"#{expr}"</code></td><td>Interpolation: in a double-quoted string, runs <code>expr</code> and puts the result in.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">[1]</a></sup> ex6's <code>#{hilarious}</code> prints <code>false</code>.</td></tr>
+  <tr><td><code>a + b</code></td><td>“Returns a new String containing <code>other_string</code> concatenated to <code>self</code>.” Both sides must be strings.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/String.html">[2]</a></sup></td></tr>
+  <tr><td><code>s * n</code></td><td>“Returns a new String containing <code>integer</code> copies of <code>self</code>”: ex7's ten dots.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/String.html">[2]</a></sup></td></tr>
+  <tr><td><code>fmt % value</code></td><td>Formats <code>value</code> into the format string. For several values, the right-hand side “must be an Array or Hash”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/String.html">[2]</a></sup> <code>%s</code> uses the value's <code>to_s</code>; <code>%d</code> formats a whole number.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/format_specifications_rdoc.html">[3]</a></sup></td></tr>
+</table>
+<p><strong><code>print</code> vs <code>puts</code>.</strong> <code>puts</code> adds a newline after anything that doesn't end in one; <code>print</code> just writes the objects (plus <code>$\</code>, the output record separator, which is <code>nil</code> unless you set it).<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/IO.html#method-i-puts">[4]</a></sup> That's why ex7 prints <code>CheeseBurger</code> on one line.</p>
+<p>ex8's fourth line is the fun one: each <code>%s</code> is replaced by the format string itself, so you get sixteen <code>%s</code>. The replacement text isn't formatted again.</p>
+<div class="note">The last comment in ex7, “this just is polite use of the terminal, try removing it”, has no line of code after it, so there's nothing to remove. ex6 also has typos in its comments (“concasternation”). Both are noted in <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ruby/</code>, run each and match every line of output to the line of code that made it:
+<pre>ruby ex6.rb
+ruby ex7.rb
+ruby ex8.rb</pre></li>
+  <li><strong>Break it on purpose:</strong> predict each error, then run:
+<pre>ruby -e 'puts "%s %s" % ["a"]'
+ruby -e 'puts "a" + 1'</pre>
+  The first is an <code>ArgumentError</code> (“too few arguments”), the second a <code>TypeError</code> (“no implicit conversion of Integer into String”).</li>
+  <li><strong>Your turn:</strong> <code>cp ex7.rb ../tmp/ruby/ex7.rb</code>. In the copy, change <code>print</code> to <code>puts</code> as the comment suggests, run it, then rebuild the burger line with one <code>%</code> and an array instead of twelve <code>+</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can drop any value into a line of text and know which of the four tools fits.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="String#* repeats the string the given number of times.">
+    <legend>1. What does <code>"ab" * 3</code> give?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>"ababab"</code>, the string repeated three times</label>
+    <label><input type="radio" name="q1" value="b"> An error, strings cannot be multiplied</label>
+    <label><input type="radio" name="q1" value="c"> <code>"ab3"</code>, with the number added after</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="With more than one %s, String#% needs an Array (or Hash) of values.">
+    <legend>2. <code>"%s and %s" % ???</code>: what goes on the right?</legend>
+    <label><input type="radio" name="q2" value="a"> Two strings separated by a comma</label>
+    <label><input type="radio" name="q2" value="b"> An array holding the two values</label>
+    <label><input type="radio" name="q2" value="c"> A block that returns both values</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="print adds no newline, so the next output carries on the same line.">
+    <legend>3. <code>print "a"</code> then <code>puts "b"</code> prints what?</legend>
+    <label><input type="radio" name="q3" value="a"> a and b, two lines</label>
+    <label><input type="radio" name="q3" value="b"> only b, print writes nowhere</label>
+    <label><input type="radio" name="q3" value="c"> ab together on one line</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/format_specifications_rdoc.html">Ruby 3.3 docs: Format specifications</a>. Read the opening and the <code>%s</code> and <code>%d</code> entries.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “when should I use <code>#{}</code> rather than <code>%</code>?”, or “what's <code>%05.1f</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-numbers-and-operators.html">Previous: 0002 Numbers and operators</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-escapes-and-heredocs.html">Next: 0004 Escapes and heredocs</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
