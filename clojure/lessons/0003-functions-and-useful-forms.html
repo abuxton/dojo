@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Functions and useful forms</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Clojure · Lesson 0003 · about 15 minutes</div>
+  <h1>Functions and useful forms</h1>
+  <p class="lede">Write functions with <code>defn</code>, <code>fn</code> and <code>#()</code>, with one, several or any number of arguments, and use <code>if</code>, <code>let</code> and <code>do</code> inside them.</p>
+</header>
+
+<p><strong>Mission link:</strong> small programs are small functions put together. Once you can write them without the tour open, the <a href="../MISSION.md">mission</a>'s “write small, correct programs” is in reach. This lesson covers two sections of <code>test.clj</code>: “Functions” (lines 102 to 148) and “Useful forms” (lines 209 to 235).</p>
+
+<h2>Warm-up, from memory</h2>
+<p>In your head: where does <code>conj</code> add to a vector, and to a list? Why does <code>(cons 4 [1 2 3])</code> print with round brackets? Why is <code>(take 4 (range))</code> safe? Check against <a href="0002-collections-and-sequences.html">lesson 0002</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>From <a href="../test.clj"><code>test.clj</code></a>, lines 132 to 142:</p>
+<pre>; You can have multi-variadic functions, too
+(defn hello3
+  ([] "Hello World")
+  ([name] (str "Hello " name)))
+(hello3 "Jake") ; => "Hello Jake"
+(hello3) ; => "Hello World"
+
+; Functions can pack extra arguments up in a seq for you
+(defn count-args [&amp; args]
+  (str "You passed " (count args) " args: " args))
+(count-args 1 2 3) ; => "You passed 3 args: (1 2 3)"</pre>
+
+<h2>The idea</h2>
+<p><strong>Three ways to make a function.</strong> <code>fn</code> makes an anonymous one; <code>def</code> binds a name; <code>defn</code> is “a contraction of <code>def</code> and <code>fn</code>”.<sup class="cite"><a href="https://clojure.org/guides/learn/functions">[1]</a></sup> The reader's <code>#()</code> is shorter still: <code>%</code> is a single parameter, <code>%1</code>, <code>%2</code> … are numbered ones, and <code>%&amp;</code> is the rest.<sup class="cite"><a href="https://clojure.org/guides/learn/functions">[1]</a></sup> <code>#()</code> forms can't be nested.<sup class="cite"><a href="https://clojure.org/reference/reader">[2]</a></sup></p>
+<p><strong>Arity.</strong> One <code>defn</code> can hold several argument lists, one per arity, as <code>hello3</code> does: “Different arities must all be defined in the same <code>defn</code>”.<sup class="cite"><a href="https://clojure.org/guides/learn/functions">[1]</a></sup> A <em>variadic</em> function marks where the extra parameters start with <code>&amp;</code>; they arrive as a seq.<sup class="cite"><a href="https://clojure.org/guides/learn/functions">[1]</a></sup></p>
+<p><strong><code>if</code>, <code>do</code>, <code>let</code>.</strong> These are special forms, built into the compiler.<sup class="cite"><a href="https://clojure.org/reference/special_forms">[3]</a></sup></p>
+<ul>
+  <li><code>(if test then else?)</code>: anything except <code>nil</code> or <code>false</code> picks <code>then</code>. Leave out <code>else</code> and it “defaults to nil”.<sup class="cite"><a href="https://clojure.org/reference/special_forms">[3]</a></sup> “The only "false" values are <code>false</code> and <code>nil</code>”.<sup class="cite"><a href="https://clojure.org/guides/learn/flow">[4]</a></sup></li>
+  <li><code>(do expr*)</code> “Evaluates the expressions in order and returns the value of the last.”<sup class="cite"><a href="https://clojure.org/reference/special_forms">[3]</a></sup> Earlier expressions only matter for their side effects, such as printing.</li>
+  <li><code>(let [a 1 b 2] …)</code> makes local names. “The bindings are sequential”, so <code>b</code> can use <code>a</code>, and the body is “contained in an implicit do”.<sup class="cite"><a href="https://clojure.org/reference/special_forms">[3]</a></sup> A <code>fn</code> body works the same way: that's lines 226 to 230.</li>
+</ul>
+
+<div class="note"><strong>Three slips in the tour.</strong> Line 107's <code>; =&gt; fn</code>: the REPL prints a function <em>object</em>, not the word <code>fn</code>. Line 212 says logic constructs “are just macros”, but <code>if</code> is a special form, “understood directly by the Clojure compiler”.<sup class="cite"><a href="https://clojure.org/reference/special_forms">[3]</a></sup> (<code>when</code> is a macro, and so is <code>defn</code>.<sup class="cite"><a href="https://clojure.github.io/clojure/clojure.core-api.html">[6]</a></sup>) And lines 228 and 234 pass <code>"Saying hello to "</code> and <code>name</code> to <code>print</code> as two arguments. The printing functions separate several objects with spaces,<sup class="cite"><a href="https://clojuredocs.org/clojure.core/pr">[5]</a></sup> so expect two spaces before the name, not the one the comment shows. Check it yourself in step 4.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>In <code>clojure/</code>, start <code>clj</code>.</li>
+  <li><strong>Predict, then evaluate</strong> lines 107 to 148, one form at a time. Before <code>(hello3)</code> and <code>(hello3 "Jake")</code>, say which arity runs.</li>
+  <li><strong>Useful forms:</strong> do the same for lines 214 to 224. For <code>(do (print "Hello") "World")</code>, say what is <em>printed</em> and what is <em>returned</em>: the REPL shows both.</li>
+  <li><strong>Check the tour:</strong> paste lines 227 to 230. Count the spaces between “to” and “Jeff” in the output.</li>
+  <li><strong>Break it on purpose:</strong> predict <code>(hello "Steve" "Jake")</code>, where <code>hello</code> takes one argument, and <code>(if 0 "yes" "no")</code>. Then check.</li>
+  <li><strong>Your turn:</strong> at the REPL, write <code>greet</code> with two arities: <code>(greet)</code> returns <code>"Hello, stranger"</code> and <code>(greet "Ada")</code> returns <code>"Hello, Ada"</code>. Then make the zero-argument version call the one-argument one, as the guide's <code>messenger</code> does.<sup class="cite"><a href="https://clojure.org/guides/learn/functions">[1]</a></sup> Bonus: write it again as <code>#()</code> for the one-argument case only.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a multi-arity function of your own, and you can say what any <code>if</code>, <code>do</code> or <code>let</code> returns.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Parameters after &amp; are packed into a seq: here (1 2 3).">
+    <legend>1. In <code>(defn count-args [&amp; args] …)</code>, called as <code>(count-args 1 2 3)</code>, what is <code>args</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> Only the first argument passed in</label>
+    <label><input type="radio" name="q1" value="b"> A seq of all the arguments</label>
+    <label><input type="radio" name="q1" value="c"> A count of the arguments given</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="With no else branch, if defaults to nil.">
+    <legend>2. What does <code>(if false "a")</code> return?</legend>
+    <label><input type="radio" name="q2" value="a"> <code>"a"</code></label>
+    <label><input type="radio" name="q2" value="b"> <code>false</code></label>
+    <label><input type="radio" name="q2" value="c"> <code>nil</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Only false and nil are logically false; 0 and empty collections are true.">
+    <legend>3. Which values does <code>if</code> treat as false?</legend>
+    <label><input type="radio" name="q3" value="a"> Only false and nil</label>
+    <label><input type="radio" name="q3" value="b"> False, nil and zero</label>
+    <label><input type="radio" name="q3" value="c"> False, nil and empty</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="if is listed among the special forms, which the compiler understands directly.">
+    <legend>4. Line 212 calls logic constructs macros. What is <code>if</code>?</legend>
+    <label><input type="radio" name="q4" value="a"> A macro defined in clojure core</label>
+    <label><input type="radio" name="q4" value="b"> A special form the compiler understands</label>
+    <label><input type="radio" name="q4" value="c"> A Java method on Boolean objects</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://clojure.org/guides/learn/functions">Learn Clojure: Functions</a>. Read it all; it's short. Then the <code>if</code>, <code>do</code> and <code>let</code> entries of the <a href="https://clojure.org/reference/special_forms">special forms reference</a>.</p>
+<p>Keep the <a href="../reference/clojure-tour.html">Clojure tour cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between <code>print</code> and <code>println</code>?”, “when is <code>when</code> better than <code>if</code>?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-collections-and-sequences.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-maps-and-sets.html">Next: 0004 Maps and sets</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Read the Compose file</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Project N.O.M.A.D. · Lesson 0001 · about 15 minutes</div>
+  <h1>Read the Compose file</h1>
+  <p class="lede">Read a six-service Compose file and say, for each service, what it runs, what it publishes and where its data lives, without starting anything.</p>
+</header>
+
+<p><strong>Mission link:</strong> you can't change, debug or safely tear down a stack you can't read. Everything N.O.M.A.D. does on your machine is declared in one file, so that's where you start.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../docker-compose.yml"><code>docker-compose.yml</code></a>. Here is the database service and the volumes block, verbatim:</p>
+<pre>name: project-nomad
+
+services:
+  …
+  mysql:
+    image: mysql:8.0
+    container_name: nomad_mysql
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=nomad
+      - MYSQL_USER=nomad_user
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    volumes:
+      - nomad-mysql:/var/lib/mysql
+  …
+volumes:
+  nomad-storage:
+    driver: local
+  nomad-mysql:
+    driver: local
+  …</pre>
+
+<h2>The idea: five words</h2>
+<dl class="glossary">
+  <dt>Project</dt><dd>“An individual deployment of an application specification on a platform.” The top-level <code>name:</code> groups and isolates its resources.<sup class="cite"><a href="https://docs.docker.com/compose/intro/compose-application-model/">[1]</a></sup> Here it's <code>project-nomad</code>.</dd>
+  <dt>Service</dt><dd>One kind of container, “running the same container image” and configuration.<sup class="cite"><a href="https://docs.docker.com/compose/intro/compose-application-model/">[1]</a></sup> This file has six.</dd>
+  <dt>Image</dt><dd>What the container starts from, written <code>[registry/][project/]image[:tag|@digest]</code>.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[2]</a></sup> The README says the images come from GitHub Container Registry (the <code>ghcr.io/…</code> ones) and Docker Hub (the rest, such as <a href="https://hub.docker.com/_/mysql"><code>mysql:8.0</code></a>).</dd>
+  <dt>Port mapping</dt><dd><code>"9999:8080"</code> is <code>HOST:CONTAINER</code>: port 9999 on your machine reaches port 8080 inside Dozzle. With no host IP in front, “it binds to all network interfaces (<code>0.0.0.0</code>)”.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/workload-spec/">[3]</a></sup></dd>
+  <dt>Volume</dt><dd>In <code>SOURCE:TARGET[:MODE]</code>, the source “can be either a host path … (bind mount) or a volume name”; mode <code>ro</code> is read-only, <code>rw</code> the default.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[2]</a></sup> To reuse a volume across services, “a named volume must be declared in the <code>volumes</code> top-level element”.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/">[2]</a></sup> Step 3 shows what Compose says when one isn't.</dd>
+</dl>
+
+<p>Services find each other by name. Compose creates a network called <code>&lt;project&gt;_default</code>, every service joins it, and “each service registers its name with an internal DNS server”. Service-to-service traffic uses the <em>container</em> port.<sup class="cite"><a href="https://docs.docker.com/compose/how-tos/networking/">[4]</a></sup> That's why the admin service has <code>DB_HOST=mysql</code> and <code>DB_PORT=3306</code>, and MySQL publishes no port to your machine at all.</p>
+
+<h2>The six services</h2>
+<table>
+  <tr><th>Service</th><th>Image</th><th>Publishes</th><th>Mounts</th></tr>
+  <tr><td><code>admin</code></td><td><code>…/project-nomad:latest</code></td><td>8080 → 8080</td><td><code>nomad-storage</code>, <code>nomad-update-shared</code>, Docker socket</td></tr>
+  <tr><td><code>dozzle</code></td><td><code>amir20/dozzle:v10.0</code></td><td>9999 → 8080</td><td>Docker socket</td></tr>
+  <tr><td><code>mysql</code></td><td><code>mysql:8.0</code></td><td>nothing</td><td><code>nomad-mysql</code></td></tr>
+  <tr><td><code>redis</code></td><td><code>redis:7-alpine</code></td><td>nothing</td><td><code>nomad-redis</code></td></tr>
+  <tr><td><code>updater</code></td><td><code>…-sidecar-updater:latest</code></td><td>nothing</td><td>Docker socket, <code>nomad-update-shared</code></td></tr>
+  <tr><td><code>disk-collector</code></td><td><code>…-disk-collector:latest</code></td><td>nothing</td><td>host <code>/</code> read-only, <code>nomad-storage</code></td></tr>
+</table>
+
+<div class="warn"><strong>Two claims in the folder that don't hold.</strong> The README and the file's header say “nothing is written outside this directory”. Named volumes live where Docker keeps them, “within a directory on the Docker host”,<sup class="cite"><a href="https://docs.docker.com/engine/storage/volumes/">[5]</a></sup> not in <code>project-nomad/</code>, and <code>disk-collector</code> mounts your host's whole root filesystem, read-only. Also, the ports carry no host IP, so they open on every network interface, “bypassing host firewall rules”,<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/workload-spec/">[3]</a></sup> and N.O.M.A.D. “includes no authentication”.<sup class="cite"><a href="https://github.com/Crosstalk-Solutions/project-nomad">[6]</a></sup> Both are listed in <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>Do it</h2>
+<p>You need the Docker CLI with the Compose plugin. None of these commands starts a container or pulls an image: <code>docker compose config</code> “renders the actual data model” after resolving variables.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/config/">[7]</a></sup></p>
+<ol class="steps">
+  <li>From <code>project-nomad/</code>, list what's declared:
+<pre>docker compose --env-file .env.example config --services
+docker compose --env-file .env.example config --images
+docker compose --env-file .env.example config --volumes</pre>
+  Six services, six images, four volumes. Check them against the table.</li>
+  <li>Read the full, resolved file: <pre>docker compose --env-file .env.example config | less</pre> Find the <code>ports:</code> of <code>admin</code> (<code>published: "8080"</code>, <code>target: 8080</code>), each volume's <code>type:</code> (<code>volume</code> or <code>bind</code>), and the real volume names at the bottom: <code>project-nomad_nomad-mysql</code> and so on. The project name is the prefix.</li>
+  <li><strong>Break it on purpose:</strong> make a scratch copy and misspell one volume. Predict the message first.
+<pre>mkdir -p ../tmp/project-nomad
+cp docker-compose.yml ../tmp/project-nomad/scratch.yml
+sed -i.bak 's/- nomad-mysql:/- nomad-mysqll:/' \
+  ../tmp/project-nomad/scratch.yml
+docker compose -f ../tmp/project-nomad/scratch.yml \
+  --env-file .env.example config --quiet</pre>
+  You should get <code>service "mysql" refers to undefined volume nomad-mysqll</code>.</li>
+  <li><strong>Your turn:</strong> in a fresh scratch copy, make both published ports local-only by putting <code>127.0.0.1:</code> in front (<code>"127.0.0.1:8080:8080"</code>). Run <code>config</code> on it and find <code>host_ip: 127.0.0.1</code> in the output. Leave <code>docker-compose.yml</code> alone.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> for any service in the file, you can say what it runs, what it opens to your network, and where its data lives, and you checked it with <code>config</code> instead of guessing.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Short syntax is HOST:CONTAINER, so 9999 is on your machine and 8080 is inside Dozzle.">
+    <legend>1. In Dozzle's <code>"9999:8080"</code>, which number is the port on your machine?</legend>
+    <label><input type="radio" name="q1" value="a"> 8080, the second number</label>
+    <label><input type="radio" name="q1" value="b"> 9999, the first number</label>
+    <label><input type="radio" name="q1" value="c"> Neither, both are internal</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Services join the project's default network and are found by service name, on the container port.">
+    <legend>2. MySQL publishes no port. How does <code>admin</code> reach it?</legend>
+    <label><input type="radio" name="q2" value="a"> Through localhost port 3306 on your machine</label>
+    <label><input type="radio" name="q2" value="b"> Through the Docker socket mounted into admin</label>
+    <label><input type="radio" name="q2" value="c"> By service name on the default network</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="A name with no slash is a named volume; an absolute path such as /var/run/docker.sock is a bind mount.">
+    <legend>3. What is <code>nomad-mysql</code> in <code>nomad-mysql:/var/lib/mysql</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> A named volume managed by Docker</label>
+    <label><input type="radio" name="q3" value="b"> A folder inside the project directory</label>
+    <label><input type="radio" name="q3" value="c"> A second container holding the data</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="With no host IP, Docker binds to 0.0.0.0, every interface, bypassing host firewall rules.">
+    <legend>4. Who can reach <code>"8080:8080"</code> with no host IP in front?</legend>
+    <label><input type="radio" name="q4" value="a"> Only programs running on this machine</label>
+    <label><input type="radio" name="q4" value="b"> Anything that can reach your machine</label>
+    <label><input type="radio" name="q4" value="c"> Only other containers in the project</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.docker.com/compose/intro/compose-application-model/">Docker docs: How Compose works</a>. It's short: read it all, then skim the <a href="https://docs.docker.com/reference/compose-file/workload-spec/"><code>ports</code></a> section of the file reference.</p>
+<p>Keep the <a href="../reference/compose-cheatsheet.html">Compose cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what does <code>extra_hosts: host.docker.internal:host-gateway</code> do for the admin service?”, or “why does <code>disk-collector</code> need <code>rslave</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-env-files-and-secrets.html">Next: 0002 .env files and secrets</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

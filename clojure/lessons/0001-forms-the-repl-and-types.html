@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Forms, the REPL and types</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Clojure · Lesson 0001 · about 15 minutes</div>
+  <h1>Forms, the REPL and types</h1>
+  <p class="lede">Install Clojure, start a REPL, and predict what a form evaluates to before you press Enter.</p>
+</header>
+
+<p><strong>Mission link:</strong> the <a href="../MISSION.md">mission</a> starts at the REPL. Everything else in Clojure is built on one idea, that code is lists of things, and this lesson makes that idea yours. It covers lines 1 to 49 of <code>test.clj</code>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../test.clj"><code>test.clj</code></a>, a tour copied from a gist in 2015. Lines 4 to 8 and 16 to 19:</p>
+<pre>; Clojure is written in "forms", which are just
+; lists of things inside parentheses, separated by whitespace.
+;
+; The clojure reader  assumes that the first thing is a
+; function or macro to call, and the rest are arguments.
+...
+(str "Hello" " " "World") ; => "Hello World"
+
+; Math is straightforward
+(+ 1 1) ; => 2</pre>
+
+<h2>The idea</h2>
+<p><strong>Forms.</strong> The reader turns your text into data. Most literals, such as <code>1</code>, <code>"hi"</code> and <code>true</code>, evaluate to themselves. Symbols and lists don't. A list is evaluated as an <em>invocation</em>: the first element sits in “function position”, the thing to call, and the rest are its arguments.<sup class="cite"><a href="https://clojure.org/guides/learn/syntax">[1]</a></sup> So <code>(+ 1 (- 3 2))</code> works from the inside out: <code>(- 3 2)</code> is 1, then <code>(+ 1 1)</code> is 2.</p>
+<p><strong>Types.</strong> Clojure runs on the JVM (Java virtual machine) and uses Java's types. Whole numbers are read as Longs when in range, and floating-point numbers as Doubles.<sup class="cite"><a href="https://clojure.org/reference/reader">[2]</a></sup> <code>nil</code>, <code>true</code> and <code>false</code> are the three special symbols the reader turns into values.<sup class="cite"><a href="https://clojure.org/guides/learn/syntax">[1]</a></sup> <code>(class x)</code> “Returns the Class of x”.<sup class="cite"><a href="https://clojuredocs.org/clojure.core/class">[3]</a></sup></p>
+<p><strong>Quote.</strong> Sometimes you want a list as data, not as a call. <code>'form</code> is short for <code>(quote form)</code>,<sup class="cite"><a href="https://clojure.org/reference/reader">[2]</a></sup> which “yields the unevaluated form”.<sup class="cite"><a href="https://clojure.org/reference/special_forms">[4]</a></sup> <code>eval</code> takes that data and runs it as code.</p>
+
+<div class="note"><strong>The tour slips up three times here.</strong> Line 45 says “use ' to make a "symbol"”, but <code>'(+ 1 2)</code> gives you a <em>list</em> of three things, unevaluated, not a symbol. Line 48 says “You can eval symbols”, but the example evaluates that list. And line 11's <code>(ns test)</code> is a one-word namespace, which the style guide says to avoid;<sup class="cite"><a href="https://guide.clojure.style/">[5]</a></sup> more on namespaces in lesson 0005. The file stays as it is: these are listed in <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li><strong>Install Java and Clojure.</strong> The Clojure CLI needs Java on your <code>PATH</code>; the official guide supports the Java LTS releases (8, 11, 17, 21 and 25) and recommends Adoptium Temurin.<sup class="cite"><a href="https://clojure.org/guides/install_clojure">[6]</a></sup> Install Java from <a href="https://adoptium.net">adoptium.net</a>, then, on macOS with Homebrew:
+<pre>brew trust clojure/tools          # once
+brew install clojure/tools/clojure</pre>
+  On Linux, follow the script steps in the <a href="https://clojure.org/guides/install_clojure">install guide</a>. <code>README.txt</code>'s download-a-zip route is from 2015; ignore it.</li>
+  <li><strong>Start a REPL</strong> from the course folder:
+<pre>cd clojure/
+clj</pre>
+  You'll see a version line and the prompt <code>user=&gt;</code>. Ctrl+D leaves.<sup class="cite"><a href="https://clojure.org/guides/repl/launching_a_basic_repl">[7]</a></sup> (<code>clj</code> is <code>clojure</code> plus <code>rlwrap</code> line editing; otherwise they're interchangeable.<sup class="cite"><a href="https://clojure.org/reference/clojure_cli">[8]</a></sup>)</li>
+  <li><strong>Predict, then evaluate.</strong> For each form on lines 16 to 32 of <code>test.clj</code>, say the result out loud, then paste the form at the prompt and press Enter. Compare with the <code>; =&gt;</code> comment.</li>
+  <li><strong>Types:</strong> do the same for lines 39 to 43, <code>(class 1)</code> to <code>(class nil)</code>. The file gives no result for <code>(class nil)</code>: predict one, and see.</li>
+  <li><strong>Break it on purpose:</strong> type <code>(1 2 3)</code> without the quote. Predict the error before you press Enter (hint: what's in function position?). Then try <code>'(1 2 3)</code> and <code>(eval '(+ 1 2))</code>.</li>
+  <li><strong>Your turn:</strong> without the REPL, write a form that computes 10 − (2 × 3) + 1. Then check it with one expression from the shell:
+<pre>clojure -M -e '(+ (- 10 (* 2 3)) 1)'</pre>
+  (<code>-e</code> evaluates a single expression.<sup class="cite"><a href="https://clojure.org/reference/clojure_cli">[8]</a></sup>)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a working REPL, and you can read any Clojure form as “call the first thing with the rest”.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="An unquoted list is an invocation: the first element is in function position.">
+    <legend>1. In an unquoted list, what is the first element?</legend>
+    <label><input type="radio" name="q1" value="a"> A value to print first</label>
+    <label><input type="radio" name="q1" value="b"> The function or macro called</label>
+    <label><input type="radio" name="q1" value="c"> A label naming the list</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Quote yields the unevaluated form: a list of the symbol + and two numbers.">
+    <legend>2. What does <code>'(+ 1 2)</code> evaluate to?</legend>
+    <label><input type="radio" name="q2" value="a"> A list of three items</label>
+    <label><input type="radio" name="q2" value="b"> The number three, a Long</label>
+    <label><input type="radio" name="q2" value="c"> Only the symbol for plus</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Whole numbers are read as Longs when in range.">
+    <legend>3. What does <code>(class 1)</code> return?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>java.lang.Integer</code></label>
+    <label><input type="radio" name="q3" value="b"> <code>java.lang.Double</code></label>
+    <label><input type="radio" name="q3" value="c"> <code>java.lang.Long</code></label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="'form is (quote form), which yields the form itself: here, a list.">
+    <legend>4. Line 45 says ' makes a “symbol”. What actually happens to <code>'(+ 1 2)</code>?</legend>
+    <label><input type="radio" name="q4" value="a"> Quoting turns the list into text</label>
+    <label><input type="radio" name="q4" value="b"> Quoting keeps the list as data</label>
+    <label><input type="radio" name="q4" value="c"> Quoting runs the list much later</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://clojure.org/guides/learn/syntax">Learn Clojure: Syntax</a>, on clojure.org. Read “Evaluation” and “Delaying evaluation with quoting”, then try its REPL helpers <code>doc</code> and <code>apropos</code>.</p>
+<p>Keep the <a href="../reference/clojure-tour.html">Clojure tour cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between a symbol and a keyword?”, “why does Clojure use Java's types?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-collections-and-sequences.html">Next: 0002 Collections and sequences</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

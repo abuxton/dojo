@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Tools and resources: what a client sees</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">AI · Lesson 0002 · about 15 minutes</div>
+  <h1>Tools and resources: what a client sees</h1>
+  <p class="lede">Start <code>server.py</code> the way a host does, and read the tool definitions your type hints and docstrings turned into.</p>
+</header>
+
+<p><strong>Mission link:</strong> an assistant can only use your tool well if the name, description and input schema it is shown are right. Before you wire a server into Claude Desktop, you want to see exactly what it advertises. This lesson gives you a small client that does that.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer these in your head first: which file holds what you <em>asked</em> for, and which holds what you <em>got</em>? What does <code>uv run</code> do before your code starts? Why does <code>uv run server.py</code> fail? Check against <a href="0001-a-uv-project-and-its-venv.html">lesson 0001</a> if you're unsure.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../server.py"><code>server.py</code></a>.</p>
+<pre>from mcp.server.fastmcp import FastMCP
+import httpx
+# Create an MCP server
+mcp = FastMCP("Demo")
+
+
+# Add an addition tool
+@mcp.tool()
+def add(a: int, b: int) -> int:
+    """Add two numbers"""
+    return a + b
+…
+@mcp.resource("greeting://{name}")
+def get_greeting(name: str) -> str:
+    """Get a personalized greeting"""
+    return f"Hello, {name}!"</pre>
+<p>It is the SDK's own quickstart almost line for line: the v1 README shows the same <code>FastMCP("Demo")</code>, <code>add</code> tool and <code>greeting://{name}</code> resource.<sup class="cite"><a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.x/README.md">[1]</a></sup></p>
+
+<h2>Host, client, server</h2>
+<p>An MCP <strong>host</strong> is the AI application, such as Claude Desktop. It creates “one MCP client for each MCP server”, and each client keeps a dedicated connection to its server.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/learn/architecture">[2]</a></sup> A local server like this one uses the <strong>stdio transport</strong>: the host starts it as a child process and they swap JSON-RPC 2.0 messages over standard input and output.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/learn/architecture">[2]</a></sup></p>
+<p>That is why stdio servers must “never write to stdout”: stray output there can “corrupt the JSON-RPC messages”. Log to standard error instead.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/build-server">[3]</a></sup> (In a test here, the 1.6.0 client skipped one stray <code>print()</code> line without complaint. Don't count on every host being so forgiving.)</p>
+
+<h2>Tools and resources</h2>
+<table>
+  <tr><th></th><th>Tool</th><th>Resource</th></tr>
+  <tr><td>What</td><td>A function the model “can actively call”</td><td>A “passive data source” giving read-only context</td></tr>
+  <tr><td>Who controls it</td><td>The model</td><td>The application</td></tr>
+  <tr><td>Here</td><td><code>add</code>, <code>fetch_url</code></td><td><code>greeting://{name}</code></td></tr>
+  <tr><td>Protocol</td><td><code>tools/list</code>, <code>tools/call</code></td><td><code>resources/templates/list</code>, <code>resources/read</code></td></tr>
+</table>
+<p>Source: <a href="https://modelcontextprotocol.io/docs/learn/server-concepts">Understanding MCP servers</a>.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/learn/server-concepts">[4]</a></sup> <code>greeting://{name}</code> has a placeholder, so it's a <strong>resource template</strong>, a “parameterized URI”, not a fixed resource.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/learn/server-concepts">[4]</a></sup></p>
+<p>You never wrote a schema. The SDK builds each tool's definition from the function: the name from the function name, the description from the docstring, and a JSON Schema <code>inputSchema</code> from the type hints.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/build-server">[3]</a></sup> A client checks that schema, and so does the server, as you'll see when you break it.</p>
+
+<div class="note"><strong>How it starts.</strong> Neither server ends with <code>if __name__ == "__main__": mcp.run()</code>, which the official quickstart has,<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/build-server">[3]</a></sup> so <code>python server.py</code> just exits. They start through the SDK's CLI instead: <code>mcp run server.py</code> imports the file, finds <code>mcp</code> and serves it on stdio. The <code>cli</code> extra in <code>mcp[cli]</code> is what installs that command.<sup class="cite"><a href="https://github.com/modelcontextprotocol/python-sdk">[5]</a></sup> And this is SDK v1 code: v2 imports <code>MCPServer</code> from <code>mcp.server</code> instead.<sup class="cite"><a href="https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md#fastmcp-renamed-to-mcpserver">[6]</a></sup></div>
+
+<div class="warn"><strong><code>fetch_url</code> will fetch anything.</strong> A model can pass it <code>http://localhost:…</code> or a link-local address such as <code>169.254.169.254</code>, and the server will fetch it with your network access. The spec lists exactly those as targets in its server-side request forgery (SSRF) section, and notes local servers run with the client's privileges.<sup class="cite"><a href="https://modelcontextprotocol.io/specification/latest/basic/security_best_practices">[7]</a></sup> It also fails on any redirect, since HTTPX “does not follow redirects by default”.<sup class="cite"><a href="https://www.python-httpx.org/compatibility/">[8]</a></sup> The exercise doesn't call it. A real version wants an allow-list of hosts.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ai/</code>, run the lesson's client. It starts <code>.venv/bin/mcp run server.py</code> over stdio, just as a host would:
+<pre>uv run exercises/0002_list_tools.py</pre>
+  You'll see the server's log lines on stderr, then (shortened):
+<pre>connected to 'Demo', protocol 2024-11-05
+
+tool add: Add two numbers
+{
+  "properties": {
+    "a": {"title": "A", "type": "integer"},
+    "b": {"title": "B", "type": "integer"}
+  },
+  "required": ["a", "b"],
+  "title": "addArguments",
+  "type": "object"
+}
+
+tool fetch_url: Fetch url text response
+…
+resource template greeting://{name}
+
+add(40, 2) -> 42
+greeting://Dojo -> Hello, Dojo!</pre>
+  Find the docstring and the type hints in that output.</li>
+  <li><strong>Break it on purpose:</strong> make a scratch copy, change <code>b: int</code> to <code>b: str</code>, and delete the <code>"""Add two numbers"""</code> line. Predict what <code>add(40, 2)</code> will do, then run it:
+<pre>cp server.py ../tmp/server_copy.py
+# edit ../tmp/server_copy.py
+uv run exercises/0002_list_tools.py ../tmp/server_copy.py</pre>
+  The description goes blank, <code>b</code> becomes <code>"type": "string"</code>, and the call comes back as an error result: <code>Input should be a valid string … input_value=2</code>. The server validated the arguments against your hints before your function ran.</li>
+  <li><strong>Your turn:</strong> in the same copy, add a <code>subtract</code> tool and a <code>farewell://{name}</code> resource. Run the client again and check both are listed, with the descriptions you wrote.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can see what any server advertises before a model does, and you know where each part of a tool's definition comes from.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="The SDK uses the function's docstring as the tool description. Delete it and the description is empty.">
+    <legend>1. Where does the <code>add</code> tool's description come from?</legend>
+    <label><input type="radio" name="q1" value="a"> The name you passed to FastMCP</label>
+    <label><input type="radio" name="q1" value="b"> A comment line above the decorator</label>
+    <label><input type="radio" name="q1" value="c"> The docstring inside the function body</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Tools are model-controlled; resources are application-controlled; prompts are user-controlled.">
+    <legend>2. Per the MCP docs, who decides when a tool is called?</legend>
+    <label><input type="radio" name="q2" value="a"> The model</label>
+    <label><input type="radio" name="q2" value="b"> The application</label>
+    <label><input type="radio" name="q2" value="c"> The user</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="On stdio, stdout carries the JSON-RPC messages. Logs go to stderr, which the host captures.">
+    <legend>3. In a stdio server, where should log messages go?</legend>
+    <label><input type="radio" name="q3" value="a"> To standard output, read by the host</label>
+    <label><input type="radio" name="q3" value="b"> To standard error, captured by the host</label>
+    <label><input type="radio" name="q3" value="c"> To a <code>log://</code> resource on the server</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The server checks arguments against the schema built from the type hints, so 2 is rejected before add runs.">
+    <legend>4. With <code>b: str</code>, the client calls <code>add(40, 2)</code>. What happens?</legend>
+    <label><input type="radio" name="q4" value="a"> Python raised TypeError and the server crashed</label>
+    <label><input type="radio" name="q4" value="b"> The tool returned "402", joining the two</label>
+    <label><input type="radio" name="q4" value="c"> The server refused 2: not a string</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://modelcontextprotocol.io/docs/learn/server-concepts">MCP docs: Understanding MCP servers</a>. Read the “Core Server Features” table and the Tools and Resources sections; skip the JSON until you need it.</p>
+<p>Keep the <a href="../reference/mcp-python.html">MCP in Python cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “should <code>greeting</code> have been a tool or a resource?”, “what would a <code>@mcp.prompt()</code> look like here?”, or “how would I give <code>fetch_url</code> an allow-list?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-a-uv-project-and-its-venv.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-a-server-that-writes.html">Next: 0003 A server that writes</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

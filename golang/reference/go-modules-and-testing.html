@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Go modules, testing and tooling</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Go · Reference</div>
+  <h1>Go modules, testing and tooling</h1>
+  <p class="lede">The commands and file formats from the Go course on one sheet. It grows with each lesson.</p>
+</header>
+
+<h2>go.mod, line by line</h2>
+<pre>module example.com/hello        // module path
+go 1.14                         // minimum Go version (since Go 1.21)
+require (
+	rsc.io/quote v1.5.2          // direct
+	rsc.io/quote/v3 v3.1.0       // v2+ has a /vN suffix
+	rsc.io/sampler v1.3.1 // indirect
+)</pre>
+<ul>
+  <li>From v2 on, the module path ends in the major version: <code>rsc.io/quote/v3</code>. Each major version is a separate module.</li>
+  <li><code>// indirect</code>: no package in your module imports it directly.</li>
+  <li>Minimal version selection: each requirement is a minimum; the build takes the highest minimum of each module.</li>
+  <li><code>go.sum</code>: one line per module path, version (or <code>version/go.mod</code>) and hash. Commit both files.</li>
+</ul>
+<p>Sources: <a href="https://go.dev/ref/mod">Go Modules Reference</a>, <a href="https://go.dev/doc/toolchain">Go toolchains</a>, <a href="https://go.dev/blog/using-go-modules">Using Go Modules</a>.</p>
+
+<h2>Imports</h2>
+<pre>import (
+	"rsc.io/quote"               // used as quote.Hello()
+	quoteV3 "rsc.io/quote/v3"    // renamed: quoteV3.Concurrency()
+)</pre>
+<p>A name is needed when two imported packages share a package name. <code>import _ "path"</code> imports a package only for its side effects; <code>import . "path"</code> uses its names unqualified. Source: <a href="https://go.dev/ref/spec#Import_declarations">spec: Import declarations</a>.</p>
+
+<h2>Module commands</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>go mod init example.com/x</code></td><td>Creates <code>go.mod</code> with that module path.</td></tr>
+  <tr><td><code>go mod tidy</code></td><td>Makes <code>go.mod</code> and <code>go.sum</code> match the source.</td></tr>
+  <tr><td><code>go mod tidy -diff</code></td><td>Prints the changes instead of making them; exits 1 if there are any.</td></tr>
+  <tr><td><code>go mod verify</code></td><td>Checks the module cache hasn't changed since download.</td></tr>
+  <tr><td><code>go list -m all</code></td><td>The build list: one version of each module.</td></tr>
+  <tr><td><code>go list -m -u all</code></td><td>The same, with newer versions in brackets.</td></tr>
+  <tr><td><code>go mod graph</code></td><td>Every requirement edge: MVS's inputs.</td></tr>
+  <tr><td><code>go mod why rsc.io/sampler</code></td><td>The import chain that needs a module.</td></tr>
+  <tr><td><code>go doc rsc.io/quote/v3</code></td><td>A package's name and exported API.</td></tr>
+</table>
+
+<h2>Tests</h2>
+<pre>// hello_test.go: the name must end _test.go
+func TestHello(t *testing.T) {
+	want := "Hello, world."
+	if got := Hello(); got != want {
+		t.Errorf("Hello() = %q, want %q", got, want)
+	}
+}</pre>
+<table>
+  <tr><th>Call</th><th>Does</th></tr>
+  <tr><td><code>t.Errorf(…)</code></td><td>Logs, marks failed, keeps going.</td></tr>
+  <tr><td><code>t.Fatalf(…)</code></td><td>Logs, marks failed, stops this test.</td></tr>
+  <tr><td><code>t.Run(name, f)</code></td><td>Runs <code>f</code> as a subtest.</td></tr>
+</table>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>go test</code></td><td>Local directory mode: this folder, no caching.</td></tr>
+  <tr><td><code>go test ./...</code></td><td>Package list mode: every package below; caches passes, prints <code>(cached)</code>.</td></tr>
+  <tr><td><code>go test -v ./...</code></td><td>Lists each test and its result.</td></tr>
+  <tr><td><code>go test -run Proverb ./...</code></td><td>Only tests whose names match the regexp.</td></tr>
+  <tr><td><code>go test -count=1 ./...</code></td><td>The idiomatic way to skip the cache.</td></tr>
+</table>
+<p><code>go test</code> also runs a high-confidence subset of <code>go vet</code>. A test that reads environment variables (as <code>quote.Hello()</code> does, through <code>$LC_ALL</code>, <code>$LC_MESSAGES</code>, <code>$LANG</code>) can pass on one machine and fail on another. Sources: <a href="https://pkg.go.dev/testing">package testing</a>, <a href="https://pkg.go.dev/cmd/go#hdr-Test_packages">go: Test packages</a>, <a href="https://pkg.go.dev/rsc.io/sampler@v1.3.1">rsc.io/sampler</a>.</p>
+
+<h2>Before you commit</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>gofmt -l .</code></td><td>Lists files gofmt would reformat.</td></tr>
+  <tr><td><code>gofmt -d file.go</code></td><td>Shows the diff.</td></tr>
+  <tr><td><code>gofmt -w file.go</code></td><td>Rewrites the file.</td></tr>
+  <tr><td><code>go vet ./...</code></td><td>Reports likely mistakes.</td></tr>
+  <tr><td><code>.venv/bin/pre-commit validate-config FILE</code></td><td>Checks a config's shape (and warns on a mutable <code>rev</code>).</td></tr>
+  <tr><td><code>.venv/bin/pre-commit run -c FILE --all-files</code></td><td>Runs the hooks in an alternate config on every file.</td></tr>
+  <tr><td><code>.venv/bin/pre-commit autoupdate</code></td><td>Moves each <code>rev</code> to the repo's latest version.</td></tr>
+</table>
+<pre>repos:
+  - repo: https://github.com/Bahjat/pre-commit-golang   # https, not git://
+    rev: v1.0.6                                         # a tag, not a branch
+    hooks:
+      - id: go-vet
+      - id: go-unit-tests</pre>
+<p>Doc comments start with the name, after <code>// </code> with a space: <code>// Package hello …</code>, <code>// Hello returns …</code>. Sources: <a href="https://pre-commit.com/">pre-commit</a>, <a href="https://go.dev/doc/comment">Go Doc Comments</a>.</p>
+
+<h2>Relics you'll meet in old repos</h2>
+<table>
+  <tr><th>File or setting</th><th>Today</th></tr>
+  <tr><td><code>glide.yaml</code>, <code>glide.lock</code></td><td>Glide, “mostly unmaintained”. Replaced by <code>go.mod</code> and <code>go.sum</code>.</td></tr>
+  <tr><td><code>git://github.com/…</code></td><td>Disabled on GitHub since 15 March 2022. Use <code>https://</code>.</td></tr>
+  <tr><td><code>golint</code></td><td>Deprecated and frozen. Use <code>go vet</code> and Staticcheck.</td></tr>
+  <tr><td><code>go 1.14</code> (anything before 1.17)</td><td>No module graph pruning; indirect requirements not all listed.</td></tr>
+</table>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Package</dt><dd>A folder of <code>.go</code> files that share one <code>package</code> clause. The unit you import.</dd>
+  <dt>Module</dt><dd>One or more related packages released together, described by a <code>go.mod</code>.</dd>
+  <dt>Module path</dt><dd>The module's name, and the prefix of its packages' import paths: <code>example.com/hello</code>.</dd>
+  <dt>Import path</dt><dd>The string in an <code>import</code>: <code>"rsc.io/quote/v3"</code>.</dd>
+  <dt>Package name</dt><dd>The identifier in the <code>package</code> clause, used to qualify names: <code>quote</code>. It can differ from the last element of the import path.</dd>
+  <dt>Exported name</dt><dd>A name starting with a capital letter, usable from other packages.</dd>
+  <dt>Major version suffix</dt><dd><code>/v2</code>, <code>/v3</code> … at the end of a module path, required from v2 on.</dd>
+  <dt>Semantic import versioning</dt><dd>Giving incompatible major versions different import paths.</dd>
+  <dt>Direct / indirect dependency</dt><dd>A module your packages import, or one only your dependencies import (<code>// indirect</code>).</dd>
+  <dt>Minimal version selection (MVS)</dt><dd>Go's rule for choosing one version of each module: the highest of the minimum versions required.</dd>
+  <dt>Build list</dt><dd>The versions MVS selected: <code>go list -m all</code>.</dd>
+  <dt>go.sum</dt><dd>Hashes of dependencies, checked on every download.</dd>
+  <dt>Test function</dt><dd><code>func TestXxx(t *testing.T)</code> in a <code>_test.go</code> file.</dd>
+  <dt>got / want</dt><dd>The convention of comparing the actual result with the expected one, and printing both on failure.</dd>
+  <dt>Package list mode</dt><dd><code>go test</code> with package arguments (<code>./...</code>, <code>.</code>). Caches passing results.</dd>
+  <dt>Locale</dt><dd>The language and region settings in <code>$LC_ALL</code>, <code>$LC_MESSAGES</code> and <code>$LANG</code>.</dd>
+  <dt>Doc comment</dt><dd>A comment directly before a top-level declaration, read by <code>go doc</code>.</dd>
+  <dt>Hook (pre-commit)</dt><dd>A check that runs before a commit is made.</dd>
+  <dt>Mutable ref</dt><dd>A Git name that can point at different commits over time, such as a branch. <code>rev</code> shouldn't be one.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-one-module-two-major-versions.html">0001 Modules</a> <a href="../lessons/0002-a-test-that-passes-here.html">0002 Testing</a> <a href="../lessons/0003-tools-that-guard-a-commit.html">0003 Tooling</a> <a href="../../index.html">All courses</a></nav>
+</main>
+</body>
+</html>

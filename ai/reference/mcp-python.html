@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · MCP servers in Python, with uv</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">AI · Reference</div>
+  <h1>MCP servers in Python, with uv</h1>
+  <p class="lede">uv projects, the MCP building blocks, and host config on one sheet. Facts are for the MCP Python SDK 1.6.0 that <code>uv.lock</code> pins, with v2 differences marked.</p>
+</header>
+
+<h2>uv project files</h2>
+<table>
+  <tr><th>File</th><th>Holds</th><th>Commit?</th></tr>
+  <tr><td><code>pyproject.toml</code></td><td>What you asked for: name, Python range, dependency ranges</td><td>yes</td></tr>
+  <tr><td><code>uv.lock</code></td><td>What you got: every exact version. uv writes it; don't edit it.</td><td>yes</td></tr>
+  <tr><td><code>.python-version</code></td><td>Default Python request (<code>uv python pin 3.13</code>)</td><td>yes</td></tr>
+  <tr><td><code>.venv/</code></td><td>The installed environment</td><td>no</td></tr>
+</table>
+<p>Source: <a href="https://docs.astral.sh/uv/concepts/projects/layout/">uv: Project structure and files</a>.</p>
+
+<h2>uv commands</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>uv sync</code></td><td>Install the locked packages into <code>.venv</code>, removing any extras (“exact” syncing)</td></tr>
+  <tr><td><code>uv run FILE.py</code></td><td>Lock and sync, then run with the venv's Python</td></tr>
+  <tr><td><code>uv run --locked …</code></td><td>Error instead of updating a stale lockfile</td></tr>
+  <tr><td><code>uv run --frozen …</code></td><td>Use the lockfile without checking it</td></tr>
+  <tr><td><code>uv add PKG</code></td><td>Add a dependency to <code>pyproject.toml</code> and the lock</td></tr>
+  <tr><td><code>uv --directory DIR run …</code></td><td>Run as if started in <code>DIR</code> (what host configs use)</td></tr>
+  <tr><td><code>.venv/bin/TOOL</code></td><td>Call a tool in the venv directly, no lock-and-sync check</td></tr>
+</table>
+<p>A script with a <code># /// script</code> block (PEP 723) runs in its <em>own</em> environment, ignoring the project. Never list standard-library modules such as <code>os</code> in it. Sources: <a href="https://docs.astral.sh/uv/concepts/projects/sync/">Locking and syncing</a>, <a href="https://docs.astral.sh/uv/concepts/projects/run/">Running commands</a>, <a href="https://docs.astral.sh/uv/guides/scripts/">Running scripts</a>.</p>
+
+<h2>A server, SDK v1 (this folder)</h2>
+<pre>from mcp.server.fastmcp import FastMCP     # v2: from mcp.server import MCPServer
+mcp = FastMCP("Demo")                      # v2: MCPServer("Demo")
+
+@mcp.tool()
+def add(a: int, b: int) -> int:
+    """Add two numbers"""                  # becomes the tool's description
+    return a + b                           # hints become its inputSchema
+
+@mcp.resource("greeting://{name}")         # a resource template
+def get_greeting(name: str) -> str:
+    return f"Hello, {name}!"
+
+if __name__ == "__main__":                 # missing in this folder's servers
+    mcp.run(transport="stdio")</pre>
+<p>Sources: <a href="https://github.com/modelcontextprotocol/python-sdk/blob/v1.x/README.md">SDK v1.x README</a>, <a href="https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/migration.md#fastmcp-renamed-to-mcpserver">migration guide</a>, <a href="https://modelcontextprotocol.io/docs/develop/build-server">Build an MCP server</a>.</p>
+
+<h2>Running a server</h2>
+<table>
+  <tr><th>Command (from <code>ai/</code>)</th><th>Does</th></tr>
+  <tr><td><code>.venv/bin/mcp run server.py</code></td><td>Import the file, serve its <code>mcp</code> on stdio</td></tr>
+  <tr><td><code>uv run mcp dev server.py</code></td><td>Same, with the MCP Inspector (needs Node.js). Not run here.</td></tr>
+  <tr><td><code>uv run mcp install server.py</code></td><td>Adds it to Claude Desktop's config. Not run here.</td></tr>
+  <tr><td><code>uv run exercises/0002_list_tools.py [FILE]</code></td><td>This course's test client: lists and calls</td></tr>
+</table>
+<p>On stdio, stdout carries the protocol: log to stderr, never <code>print()</code>. Source: <a href="https://modelcontextprotocol.io/docs/tools/debugging">Debugging</a>.</p>
+
+<h2>Server building blocks</h2>
+<table>
+  <tr><th></th><th>Controlled by</th><th>List</th><th>Use</th></tr>
+  <tr><td>Tool</td><td>model</td><td><code>tools/list</code></td><td><code>tools/call</code></td></tr>
+  <tr><td>Resource</td><td>application</td><td><code>resources/list</code>, <code>resources/templates/list</code></td><td><code>resources/read</code></td></tr>
+  <tr><td>Prompt</td><td>user</td><td><code>prompts/list</code></td><td><code>prompts/get</code></td></tr>
+</table>
+<p>Source: <a href="https://modelcontextprotocol.io/docs/learn/server-concepts">Understanding MCP servers</a>.</p>
+
+<h2>Claude Desktop config (macOS)</h2>
+<pre>~/Library/Application Support/Claude/claude_desktop_config.json
+
+{
+  "mcpServers": {
+    "dojo-notes": {                         # the name shown in Claude
+      "command": "uv",                      # or the full path: which uv
+      "args": ["--directory", "/ABSOLUTE/PATH/TO/dojo/ai",
+               "run", "mcp", "run", "obsidian_agent.py"],
+      "env": { "NAME": "value" }            # optional
+    }
+  }
+}</pre>
+<p>JSON has no comments: the <code>#</code> notes are for this sheet only. Absolute paths only: the server's working directory “may be undefined (like <code>/</code> on macOS)”. After editing, quit Claude Desktop completely and reopen. Logs: <code>tail -n 20 -F ~/Library/Logs/Claude/mcp*.log</code>. Sources: <a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">Connect to local MCP servers</a>, <a href="https://modelcontextprotocol.io/docs/tools/debugging">Debugging</a>.</p>
+
+<h2>Safety checklist for your own tools</h2>
+<ul>
+  <li>A local server runs with your user account's permissions.</li>
+  <li>Write tools: one fixed file or folder, append rather than overwrite, absolute paths.</li>
+  <li>Fetch tools: allow-list the hosts; refuse <code>localhost</code> and link-local addresses such as <code>169.254.169.254</code>.</li>
+  <li>Test against <code>tmp/</code> before pointing anything at real data.</li>
+</ul>
+<p>Sources: <a href="https://modelcontextprotocol.io/specification/latest/basic/security_best_practices">MCP Security Best Practices</a>, <a href="https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html">OWASP SSRF cheat sheet</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>MCP (Model Context Protocol)</dt><dd>An open protocol that lets AI applications use tools and data from separate programs called servers.</dd>
+  <dt>Host</dt><dd>The AI application, such as Claude Desktop or Claude Code. It creates one client per server.</dd>
+  <dt>Client</dt><dd>The part of a host that keeps one connection to one server.</dd>
+  <dt>Server</dt><dd>A program that offers tools, resources and prompts to clients.</dd>
+  <dt>Tool</dt><dd>A function a model can call. It may have side effects.</dd>
+  <dt>Resource</dt><dd>Read-only data the application can fetch by URI and give to the model as context.</dd>
+  <dt>Resource template</dt><dd>A resource URI with placeholders, such as <code>greeting://{name}</code>.</dd>
+  <dt>Prompt</dt><dd>A reusable, parameterised message template that a user picks.</dd>
+  <dt>Input schema</dt><dd>The JSON Schema describing a tool's arguments. The SDK builds it from type hints.</dd>
+  <dt>Transport</dt><dd>How messages travel: <strong>stdio</strong> (a child process's standard input and output) or <strong>Streamable HTTP</strong> (remote servers).</dd>
+  <dt>JSON-RPC 2.0</dt><dd>The request-and-response message format MCP uses.</dd>
+  <dt>FastMCP / MCPServer</dt><dd>The SDK's high-level server class: <code>FastMCP</code> in v1, renamed <code>MCPServer</code> in v2.</dd>
+  <dt>MCP Inspector</dt><dd>The official test client for poking a server by hand (<code>npx @modelcontextprotocol/inspector</code>).</dd>
+  <dt>Project environment / venv</dt><dd>The <code>.venv/</code> folder uv creates beside <code>pyproject.toml</code>, holding the project's Python and packages.</dd>
+  <dt>Lockfile</dt><dd><code>uv.lock</code>: the exact versions of every package, so every machine installs the same set.</dd>
+  <dt>Inline script metadata</dt><dd>A <code># /// script</code> comment block (PEP 723) declaring one script's own dependencies.</dd>
+  <dt>SSRF (server-side request forgery)</dt><dd>Tricking a program into fetching a URL its user didn't intend, often an internal one.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-a-uv-project-and-its-venv.html">0001 uv</a> <a href="../lessons/0002-tools-and-resources.html">0002 Tools and resources</a> <a href="../lessons/0003-a-server-that-writes.html">0003 A server that writes</a> <a href="../../index.html">All courses</a></nav>
+</main>
+</body>
+</html>

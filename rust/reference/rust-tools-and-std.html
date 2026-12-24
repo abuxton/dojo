@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Rust tools and std networking</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Rust · Reference</div>
+  <h1>Rust tools and std networking</h1>
+  <p class="lede">Cargo, errors, sockets, bytes and tests on one sheet, with a glossary. It grows with each lesson.</p>
+</header>
+
+<h2>Cargo</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>cargo new NAME</code></td><td>New crate: <code>Cargo.toml</code>, <code>src/main.rs</code>, a git repo and <code>.gitignore</code></td></tr>
+  <tr><td><code>cargo build</code></td><td>Debug build into <code>target/debug/&lt;package name&gt;</code></td></tr>
+  <tr><td><code>cargo build --release</code></td><td>Optimised build into <code>target/release/</code></td></tr>
+  <tr><td><code>cargo run -- ARGS</code></td><td>Build if needed, then run; arguments after <code>--</code> go to your program</td></tr>
+  <tr><td><code>cargo check</code></td><td>Compile check only, no executable</td></tr>
+  <tr><td><code>cargo test [FILTER]</code></td><td>Build the test runner and run tests whose names contain FILTER</td></tr>
+  <tr><td><code>cargo clippy -- -D warnings</code></td><td>Lints, with warnings treated as errors</td></tr>
+  <tr><td><code>cargo fmt -- --check</code></td><td>Report formatting changes without making them</td></tr>
+</table>
+<p><code>Cargo.toml</code> <code>[package]</code>: <code>name</code> (also the default binary name), <code>version</code>, <code>edition</code> (2015 if missing). Unknown keys get a warning; <code>[package.metadata]</code> is ignored silently. Sources: <a href="https://doc.rust-lang.org/book/ch01-03-hello-cargo.html">Book 1.3</a>, <a href="https://doc.rust-lang.org/cargo/reference/manifest.html">the manifest format</a>.</p>
+
+<h2>cargo-make (this folder's <code>Makefile.toml</code>)</h2>
+<pre>[tasks.build]
+command = "cargo"
+args = ["build"]
+dependencies = ["clean"]   # runs first; a task never runs twice in one flow</pre>
+<pre>cargo install --force cargo-make                 # once
+cd rust/hello_world
+cargo make --makefile ../Makefile.toml my-flow   # format, clean, build, test</pre>
+<p>Run it from a crate folder: <code>rust/</code> itself has no <code>Cargo.toml</code>. Source: <a href="https://sagiegurari.github.io/cargo-make/">cargo-make docs</a>.</p>
+
+<h2>Errors: <code>Result</code></h2>
+<table>
+  <tr><th>Write</th><th>On <code>Err</code></th></tr>
+  <tr><td><code>x.unwrap()</code></td><td>Panics with a default message</td></tr>
+  <tr><td><code>x.expect("why")</code></td><td>Panics with your message (prefer this)</td></tr>
+  <tr><td><code>x?</code></td><td>Returns the error from the current function</td></tr>
+  <tr><td><code>match x { Ok(v) =&gt; …, Err(e) =&gt; … }</code></td><td>You decide</td></tr>
+  <tr><td><code>opt.ok_or("msg")?</code></td><td>Turns an <code>Option</code>'s <code>None</code> into an error, then returns it</td></tr>
+</table>
+<pre>fn main() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {   // exits non-zero if it returns Err
+    let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4))?;
+    Ok(())
+}</pre>
+<p>Source: <a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">Book 9.2</a>.</p>
+
+<h2>A TCP server (lesson 0002)</h2>
+<pre>let listener = TcpListener::bind("127.0.0.1:7878").expect("bind");
+for stream in listener.incoming() {          // connection attempts: each a Result
+    let stream = stream.expect("accept");
+    let head: Vec&lt;String&gt; = BufReader::new(&amp;stream).lines()
+        .map(|l| l.unwrap())
+        .take_while(|l| !l.is_empty())        // blank line ends the request head
+        .collect();
+}</pre>
+<pre>HTTP/1.1 200 OK\r\n                      status line
+Content-Length: 182\r\n                  headers, one per line
+\r\n                                     blank line
+&lt;!DOCTYPE html&gt;…                         body</pre>
+<p><code>fs::read_to_string("f")</code> is relative to the folder you start the program in; <code>include_str!("f")</code> is relative to the source file, at compile time. Sources: <a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">Book 21.1</a>, <a href="https://doc.rust-lang.org/std/macro.include_str.html"><code>include_str!</code></a>.</p>
+
+<h2>UDP and ICMP sockets (lesson 0003)</h2>
+<pre>let udp: UdpSocket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4))?.into();
+// a read that times out fails with WouldBlock on Unix (os error 35 on macOS)
+udp.set_read_timeout(Some(Duration::from_secs(3)))?;
+// only the first resolved address is used; IPv4 socket + IPv6 address = error
+udp.send_to(&amp;packet, "1.1.1.1:0")?;
+let (size, from) = udp.recv_from(&amp;mut buffer)?;</pre>
+<table>
+  <tr><th>ICMP Echo bytes</th><th>Field</th></tr>
+  <tr><td>0</td><td>type: 8 request, 0 reply</td></tr>
+  <tr><td>1</td><td>code: 0</td></tr>
+  <tr><td>2–3</td><td>checksum (ones' complement of the ones' complement sum)</td></tr>
+  <tr><td>4–5</td><td>identifier</td></tr>
+  <tr><td>6–7</td><td>sequence number</td></tr>
+  <tr><td>8…</td><td>data (payload)</td></tr>
+</table>
+<p>On macOS a reply starts with the 20-byte IPv4 header; on Linux it doesn't. Sources: <a href="https://www.rfc-editor.org/rfc/rfc792">RFC 792</a>, <a href="https://bou.ke/blog/rust-ping/">Rootless ping in Rust</a>, <a href="https://docs.rs/socket2/latest/socket2/struct.Socket.html">socket2</a>, <a href="https://doc.rust-lang.org/std/net/struct.UdpSocket.html">UdpSocket</a>.</p>
+
+<h2>Bytes</h2>
+<pre>0x1234u16.to_be_bytes()          // [0x12, 0x34]  big-endian = network order
+u16::from_be_bytes([0x12, 0x34]) // 0x1234
+200u16.wrapping_add(u16::MAX)    // 199: wraps instead of panicking on overflow
+data.first()  data.get(6)        // Option: None if out of bounds, no panic
+#[cfg(target_os = "macos")]      // compile the next item on macOS only</pre>
+<p>Sources: <a href="https://doc.rust-lang.org/std/primitive.u16.html"><code>u16</code></a>, <a href="https://doc.rust-lang.org/std/primitive.slice.html">slices</a>, <a href="https://doc.rust-lang.org/reference/conditional-compilation.html">conditional compilation</a>.</p>
+
+<h2>Unit tests</h2>
+<pre>#[cfg(test)]            // only compiled by cargo test
+mod tests {
+    use super::*;       // the functions in the outer module
+
+    #[test]
+    fn checksum_of_filled_packet_is_zero() {
+        let p = build_echo_request(1, 1, b"hi");
+        assert_eq!(icmp_checksum(&amp;p), 0);
+    }
+}</pre>
+<p>Logic in <code>main.rs</code> can't be reached from <code>tests/</code> integration tests; move it into <code>lib.rs</code> first. Sources: <a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">Book 11.1</a>, <a href="https://doc.rust-lang.org/book/ch11-03-test-organization.html">11.3</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Crate</dt><dd>A unit of Rust compilation. Each folder here (<code>hello_world</code>, <code>host</code>, <code>ping</code>) is one binary crate.</dd>
+  <dt>Package</dt><dd>What a <code>Cargo.toml</code> describes: a name, a version, an edition and its crates.</dd>
+  <dt>Manifest</dt><dd>The <code>Cargo.toml</code> file.</dd>
+  <dt>Edition</dt><dd>Which edition of the language rules a package compiles with, set by <code>edition</code> in <code>Cargo.toml</code> (2015 if missing). All three crates use 2024.</dd>
+  <dt>Lock file</dt><dd><code>Cargo.lock</code>: the exact dependency versions a build used. Ignored by git in this folder.</dd>
+  <dt>Target directory</dt><dd><code>target/</code>: build output (<code>debug/</code>, <code>release/</code>). Never committed.</dd>
+  <dt>Macro</dt><dd>Code that writes code, called with a <code>!</code>: <code>println!</code>, <code>format!</code>, <code>include_str!</code>, <code>assert_eq!</code>.</dd>
+  <dt>Panic</dt><dd>Rust stopping the program because of an error it can't recover from, for example <code>unwrap</code> on an <code>Err</code>.</dd>
+  <dt><code>Result</code> / <code>Option</code></dt><dd><code>Ok(v)</code> or <code>Err(e)</code>; <code>Some(v)</code> or <code>None</code>. How Rust says “this can fail” or “this might be missing”.</dd>
+  <dt>Trait object (<code>Box&lt;dyn Error&gt;</code>)</dt><dd>A value of any type that implements a trait; here, “any kind of error”.</dd>
+  <dt>TCP (Transmission Control Protocol)</dt><dd>A reliable, ordered byte stream between two programs. HTTP runs on it.</dd>
+  <dt>HTTP (Hypertext Transfer Protocol)</dt><dd>Text requests and responses: a start line, headers, a blank line, a body.</dd>
+  <dt>CRLF</dt><dd>Carriage return then line feed, <code>\r\n</code>: HTTP's line ending.</dd>
+  <dt>UDP (User Datagram Protocol)</dt><dd>Separate messages (datagrams) with no connection. <code>UdpSocket</code> is std's datagram socket type.</dd>
+  <dt>ICMP (Internet Control Message Protocol)</dt><dd>The network's control messages, defined in RFC 792. Ping is ICMP Echo (type 8) and Echo Reply (type 0).</dd>
+  <dt>RFC (Request for Comments)</dt><dd>The documents that define internet protocols.</dd>
+  <dt>Raw socket</dt><dd>A socket where you write whole IP packets; usually needs root. <code>ping</code> avoids it with a datagram ICMP socket.</dd>
+  <dt>Big-endian (network byte order)</dt><dd>Most significant byte first, as protocols send multi-byte numbers.</dd>
+  <dt>Checksum</dt><dd>A number computed from the data so the receiver can spot corruption.</dd>
+  <dt>RTT (round-trip time)</dt><dd>Time from sending a request to receiving its reply.</dd>
+  <dt>Unit test</dt><dd>A <code>#[test]</code> function beside the code it checks, run by <code>cargo test</code>.</dd>
+  <dt>Lint</dt><dd>A warning about code that compiles but is likely wrong or unidiomatic. Clippy is Rust's linter.</dd>
+  <dt>cargo-make</dt><dd>A task runner for Cargo; tasks live in <code>Makefile.toml</code>.</dd>
+</dl>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../lessons/0001-cargo-and-your-first-binary.html">Lesson 0001</a>
+</nav>
+</main>
+</body>
+</html>

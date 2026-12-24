@@ -1,0 +1,25 @@
+{
+  "title": "TypeScript Dojo",
+  "subject": "Languages",
+  "summary": "Six labs from a console.log to an Express web server, each wrapped in a lesson.",
+  "mission": "Write small TypeScript programs for Node.js, up to a little web service, and let the type checker catch mistakes before they run.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Run it, and know who checked it", "file": "lessons/0001-run-it-and-know-who-checked-it.html",
+     "summary": "ts-node vs node vs tsc, erased types, npm ci", "code": ["lab01-hello-world/hello.ts", "lab01-hello-world/README.md", "package.json", "tsconfig.json"]},
+    {"id": "0002", "title": "Let the compiler infer, then narrow", "file": "lessons/0002-let-the-compiler-infer.html",
+     "summary": "Inference, literal types, unions, unknown and typeof", "code": ["lab02-types-variables/types.ts", "lab02-types-variables/README.md"]},
+    {"id": "0003", "title": "Typed functions", "file": "lessons/0003-typed-functions.html",
+     "summary": "Optional and default parameters, void, function types", "code": ["lab03-functions/functions.ts", "lab03-functions/README.md"]},
+    {"id": "0004", "title": "Loops and array methods", "file": "lessons/0004-loops-and-array-methods.html",
+     "summary": "for, for...of, map, filter, reduce, spread and rest", "code": ["lab04-loops-arrays/loops.ts", "lab04-loops-arrays/README.md"]},
+    {"id": "0005", "title": "Describe data with interfaces", "file": "lessons/0005-describe-data-with-interfaces.html",
+     "summary": "interface, extends, type, readonly, ??", "code": ["lab05-interfaces-objects/interfaces.ts", "lab05-interfaces-objects/README.md"]},
+    {"id": "0006", "title": "Serve typed routes", "file": "lessons/0006-serve-typed-routes.html",
+     "summary": "Express 5 routes, listen errors, escaping input", "code": ["lab06-web-server/server.ts", "lab06-web-server/README.md"]}
+  ],
+  "reference": [
+    {"title": "TypeScript cheat sheet", "file": "reference/typescript-basics.html"}
+  ]
+}

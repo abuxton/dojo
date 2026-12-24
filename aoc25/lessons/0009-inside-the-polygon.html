@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0009 · Inside the polygon: derived traits and geometry tests</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0009 · Day 9 · about 15 minutes</div>
+  <h1>Inside the polygon: derived traits and geometry tests</h1>
+  <p class="lede">Derive the traits that let your own type live in a <code>HashSet</code>, test whether a point is inside a shape, and write the edge-case test an example input never gives you.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 9 has the most honest commit log in the folder: “initial result erroneus solution”, “incorrect answer but passing test”, “erroneus attempt ignoreing 2,5”, “correct for example but not my_input”. Passing the example proves very little. This lesson is about the tests that prove more. The puzzle is <a href="https://adventofcode.com/2025/day/9">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what does <code>&amp;mut self</code> on <code>find</code> allow? What does <code>pub use</code> in <code>lib.rs</code> do for <code>main.rs</code>? Why is squared distance good enough for sorting? Check against <a href="0008-join-the-circuits.html">lesson 0008</a>. And from <a href="0005-merge-the-ranges.html">lesson 0005</a>: how can a test pass even when the line it's meant to guard is wrong?</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day9/src/shared.rs"><code>day9/src/shared.rs</code></a>, <a href="../day9/src/part1.rs"><code>part1.rs</code></a>, <a href="../day9/src/part2.rs"><code>part2.rs</code></a>, <a href="../day9/src/lib.rs"><code>lib.rs</code></a> and <a href="../day9/src/main.rs"><code>main.rs</code></a>. The point type:</p>
+<pre>#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct Point {
+    pub x: i64,
+    pub y: i64,
+}</pre>
+<p>Parsing one line, in <code>parse_points_vec</code>:</p>
+<pre>let (xs, ys) = l
+    .split_once(',')
+    .unwrap_or_else(|| panic!("bad line (missing comma): {l}"));</pre>
+<p>And reading <code>key=value</code> arguments, in <code>main.rs</code>:</p>
+<pre>} else if let Some(rest) = arg.strip_prefix("input=") {
+    input_path = rest.to_string();</pre>
+
+<h2>The Rust idea: derive what the collection needs</h2>
+<ul>
+  <li><strong><code>HashSet</code> needs <code>Eq</code> and <code>Hash</code>:</strong> “a <code>HashSet</code> requires that the elements implement the <code>Eq</code> and <code>Hash</code> traits”, usually “by using <code>#[derive(PartialEq, Eq, Hash)]</code>”.<sup class="cite"><a href="https://doc.rust-lang.org/std/collections/struct.HashSet.html">[1]</a></sup> A derived <code>Hash</code> “combines the result of calling <code>hash</code> on each of the parts of the type”.<sup class="cite"><a href="https://doc.rust-lang.org/book/appendix-03-derivable-traits.html">[2]</a></sup></li>
+  <li><strong><code>Copy</code></strong> lets a <code>Point</code> be passed by value, copied bit for bit, with no <code>.clone()</code>; a type can be <code>Copy</code> only if all its parts are, and it must also be <code>Clone</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/appendix-03-derivable-traits.html">[2]</a></sup> <code>Debug</code> enables <code>{:?}</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/appendix-03-derivable-traits.html">[2]</a></sup></li>
+  <li><strong><code>split_once</code></strong> “splits the string on the first occurrence of the specified delimiter”, returning both halves (as an <code>Option</code>, since the delimiter might be missing).<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.str.html#method.split_once">[3]</a></sup> The <code>panic!</code> message includes the bad line, so a broken input tells you where.</li>
+  <li><strong><code>strip_prefix</code></strong> “returns a string slice with the prefix removed”, as <code>Some</code> only if the prefix was there.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.str.html#method.strip_prefix">[3]</a></sup> With <code>if let</code> that makes a tiny argument parser: <code>input=…</code>, <code>part=2</code>, <code>viz=true</code>.</li>
+</ul>
+
+<h2>The algorithm idea: inside, and nothing crossing</h2>
+<p>Part 1 tries every pair of red tiles as opposite corners and keeps the biggest area, counting both edges: <code>(max_x - min_x + 1) * (max_y - min_y + 1)</code>. Forgetting a <code>+ 1</code> there is the classic off-by-one.</p>
+<p>Part 2 only allows rectangles that sit inside the shape the red tiles draw. The code checks two things:</p>
+<ol>
+  <li><strong>The other two corners are inside.</strong> <code>point_in_polygon</code> uses <em>ray casting</em>: draw a line from the point and count how many edges it crosses; an odd count means inside.<sup class="cite"><a href="https://en.wikipedia.org/wiki/Point_in_polygon">[4]</a></sup> Points <em>on</em> an edge are a special case,<sup class="cite"><a href="https://en.wikipedia.org/wiki/Point_in_polygon">[4]</a></sup> so the code checks them first and calls them inside.</li>
+  <li><strong>No edge cuts through the middle.</strong> Corners inside isn't enough: a notch in the shape could still cut into the rectangle. <code>crosses_interior</code> rejects any edge that passes through the rectangle's open interior.</li>
+</ol>
+
+<div class="warn"><strong>Three things to know about this code.</strong> (1) <code>part=1 viz=true</code> draws nothing: <code>solve_part1_with_options</code> ignores the flag. (2) The “grid too large to visualise” check measures the best rectangle, not the whole grid that then gets drawn. (3) <code>point_in_polygon</code> divides by <code>(pj.y - pi.y).max(1)</code>, which turns any negative number into 1. It doesn't matter here: with only straight up-down and across edges, the numerator is 0 on every edge that counts. On a general polygon it would give wrong answers.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it, both parts, with the picture:
+<pre>cd aoc25/day9
+cargo test
+cargo run -- part=1 viz=true
+cargo run -- part=2 viz=true</pre>
+  Two tests pass. Part 1 prints only a number (the ignored flag). Part 2 draws each new best rectangle in <code>O</code>s on stderr, then prints the answer.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day9 ../tmp/day9-scratch &amp;&amp; cd ../tmp/day9-scratch</code>. In <code>shared.rs</code>, delete <code>Hash</code> from the <code>derive</code> line. Predict the error, then <code>cargo build</code>. You get <code>error[E0277]: the trait bound `Point: Hash` is not satisfied</code>, plus errors where the code calls <code>contains</code> on a <code>HashSet&lt;Point&gt;</code>.</li>
+  <li><strong>Your turn:</strong> put <code>Hash</code> back, and give <code>shared.rs</code> the test the example never gave you. Add at the bottom:
+<pre>#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn square() {
+        let sq = [Point { x: 0, y: 0 }, Point { x: 4, y: 0 },
+                  Point { x: 4, y: 4 }, Point { x: 0, y: 4 }];
+        assert!(point_in_polygon(Point { x: 2, y: 2 }, &amp;sq));
+        assert!(!point_in_polygon(Point { x: 5, y: 2 }, &amp;sq));
+        assert!(point_in_polygon(Point { x: 4, y: 2 }, &amp;sq));
+    }
+}</pre>
+  Before running <code>cargo test</code>, say which of the three asserts tests the boundary rule. Then add one of your own: a corner, such as <code>(0, 0)</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can make your own type work in a <code>HashSet</code>, explain ray casting, and write the small, sharp test that catches what the example input doesn't.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="HashSet needs Eq and Hash; Eq needs PartialEq. Clone, Copy and Debug are for other jobs.">
+    <legend>1. Which derives does <code>Point</code> need to go in a <code>HashSet</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>Clone</code>, <code>Copy</code> and <code>Debug</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>PartialEq</code>, <code>Eq</code> and <code>Hash</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>Debug</code>, <code>Hash</code> and <code>Copy</code></label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="An odd number of crossings means the point is inside; even means outside.">
+    <legend>2. A ray from a point crosses the polygon's edges three times. Where is the point?</legend>
+    <label><input type="radio" name="q2" value="a"> On the boundary</label>
+    <label><input type="radio" name="q2" value="b"> Outside the shape</label>
+    <label><input type="radio" name="q2" value="c"> Inside the shape</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="A notch in the shape can cut into the rectangle while all four corners stay inside.">
+    <legend>3. Why isn't “all four corners are inside” enough in part 2?</legend>
+    <label><input type="radio" name="q3" value="a"> An edge can cut through the middle</label>
+    <label><input type="radio" name="q3" value="b"> Corners on the boundary never count inside</label>
+    <label><input type="radio" name="q3" value="c"> Ray casting only works for the corners</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="strip_prefix returns Some(rest) only when the prefix is there, so if let both tests and extracts.">
+    <legend>4. What does <code>"part=2".strip_prefix("input=")</code> return?</legend>
+    <label><input type="radio" name="q4" value="a"> <code>Some("part=2")</code></label>
+    <label><input type="radio" name="q4" value="b"> <code>None</code></label>
+    <label><input type="radio" name="q4" value="c"> <code>Some("")</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/appendix-03-derivable-traits.html">The Rust Book, Appendix C: Derivable traits</a>. Read the sections on <code>PartialEq</code> and <code>Eq</code>, <code>Hash</code>, and <code>Clone</code> and <code>Copy</code>.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what input would make the <code>.max(1)</code> in <code>point_in_polygon</code> give a wrong answer?”, or “how could part 2 avoid checking every pair of tiles?”. It's your teacher. Days 10 to 12 aren't solved yet: when you start them, ask your agent for lesson 0010.</div>
+
+<nav class="course">
+  <a href="0008-join-the-circuits.html">Previous: 0008</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

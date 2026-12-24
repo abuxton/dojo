@@ -46,7 +46,7 @@ Lesson 0003's Pico half, from this folder: `../Raspberry-pi/pico/.venv/bin/mprem
 | [`reference/`](reference/) | Printable cheat sheet: [Flipper JS event loop](reference/flipper-js-event-loop.html) |
 | [`learning-records/`](learning-records/) | What's been learned, which steers the next lesson |
 | [`NOTES.md`](NOTES.md) | Teaching preferences |
-| [`assets/`](assets/) | The shared stylesheet and quiz component |
+| [`../common/teach/assets/`](../common/teach/assets/) | The stylesheet and quiz component shared by every course |
 
 ---
 

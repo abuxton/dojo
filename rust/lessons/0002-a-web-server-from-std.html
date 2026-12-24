@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · A web server from the standard library</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Rust · Lesson 0002 · about 15 minutes</div>
+  <h1>A web server from the standard library</h1>
+  <p class="lede">Read <code>host/</code> line by line: a TCP listener, an HTTP request read as lines, and a response you build by hand.</p>
+</header>
+
+<p><strong>Mission link:</strong> a web server is the smallest useful network tool. With no framework in the way you can see exactly what HTTP is: text over a TCP connection.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what is the binary from <code>hello_world/</code> called, and why? Which Cargo command compiles without making an executable? What does the <code>!</code> in <code>println!</code> mean? Check against <a href="0001-cargo-and-your-first-binary.html">lesson 0001</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../host/src/main.rs"><code>host/src/main.rs</code></a>, which serves <a href="../host/hello.html"><code>host/hello.html</code></a>. It follows the Rust Book's chapter 21.1. The heart of it:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">let listener = TcpListener::bind("127.0.0.1:7878").expect("Failed to bind to 127.0.0.1:7878");
+
+for stream in listener.incoming() {
+    match stream {
+        Ok(stream) =&gt; handle_connection(stream),
+        Err(e) =&gt; eprintln!("Connection failed: {}", e),
+    }
+}</pre>
+<pre>let buf_reader = BufReader::new(&amp;stream);
+let _http_request: Vec&lt;_&gt; = buf_reader
+    .lines()
+    .map(|result| result.unwrap())
+    .take_while(|line| !line.is_empty())
+    .collect();</pre>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">let contents = fs::read_to_string("hello.html").unwrap();
+let length = contents.len();
+
+let response = format!(
+    "{status_line}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{contents}"
+);</pre>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>Bind, which can fail.</strong> <code>bind</code> “returns a <code>Result&lt;T, E&gt;</code>, which indicates that it's possible for binding to fail”, for example when two programs want the same port.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup> Your code uses <code>expect</code> rather than the Book's <code>unwrap</code>: both panic on an error, but <code>expect</code> lets you choose the message, which is what “most Rustaceans choose” in production-quality code.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[2]</a></sup> Port 7878 is “<em>rust</em> typed on a telephone.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup></li>
+  <li><strong>Connection attempts, not connections.</strong> <code>incoming()</code> gives you <code>TcpStream</code>s, but each item is a <code>Result</code>, because “we're iterating over <em>connection attempts</em>.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup> Your <code>match</code> logs a failed attempt and carries on, where the Book's <code>unwrap</code> would stop the server.</li>
+  <li><strong>A request ends at an empty line.</strong> <code>lines()</code> splits the stream on newlines, and “the browser signals the end of an HTTP request by sending two newline characters in a row”, so <code>take_while(|line| !line.is_empty())</code> reads exactly the request head.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup> The leading <code>_</code> in <code>_http_request</code> says “read but not used”: this server never looks at the path.</li>
+  <li><strong>A response is a status line, headers, a blank line, then the body</strong>, with <code>\r\n</code> (CRLF) between them. <code>Content-Length</code> is the size of the body.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup> <code>write_all</code> “takes a <code>&amp;[u8]</code> and sends those bytes directly down the connection”, hence <code>response.as_bytes()</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup></li>
+  <li><strong>One request at a time.</strong> The server “runs in a single thread, meaning it can only serve one request at a time.”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">[1]</a></sup> Fixing that is the Book's next section.</li>
+</ol>
+
+<div class="note"><strong>Things to notice in this code (not fixed, on purpose):</strong>
+<ul>
+  <li><code>fs::read_to_string("hello.html")</code> is a path relative to the folder you <em>run</em> the program from. Run it from <code>rust/</code> and the first request panics with <code>NotFound</code> (tried while writing this lesson). <code>include_str!</code> would embed the file at compile time instead, found “relative to the current file”.<sup class="cite"><a href="https://doc.rust-lang.org/std/macro.include_str.html">[3]</a></sup></li>
+  <li>Every path gets <code>200 OK</code> and the same page: <code>curl http://127.0.0.1:7878/anything/else</code> returns 200. The Book's “Validating the Request” section adds a 404.</li>
+  <li>The file keeps a commented-out older copy of <code>handle_connection</code> under <code>// --snip--</code>. It's harmless, and you could delete it.</li>
+  <li><a href="../host/README.md"><code>host/README.md</code></a> says <code>cd /Users/abuxton/src/github/dojo/rust/host</code>; the repo now lives under <code>src/github.com/</code>. Use the relative paths below.</li>
+</ul></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Start the server from its own folder (that matters, see above):
+<pre>cd rust/host
+cargo run</pre>
+  It prints nothing and waits.</li>
+  <li>In a second terminal, ask it for a page and look at the whole response, headers included:
+<pre>curl -i http://127.0.0.1:7878/</pre>
+  You should see <code>HTTP/1.1 200 OK</code>, the three headers, a blank line, then <code>hello.html</code>. <code>Content-Length: 182</code> is the size of that file in bytes.</li>
+  <li>Stop the server with Ctrl+C in its terminal.</li>
+  <li><strong>Break it on purpose:</strong> predict what happens if you start it from the wrong folder, then try: <code>cd ..</code> (to <code>rust/</code>), <code>./host/target/debug/host</code>, and <code>curl</code> again. Read the panic in the server's terminal. Why did starting it work, but the request fail?</li>
+  <li><strong>Your turn:</strong> make it work from any folder, in a scratch copy. From the repo root:
+<pre>cp -r rust/host tmp/rust-host
+cp tmp/rust-host/hello.html tmp/rust-host/src/
+cd tmp/rust-host</pre>
+  In the copy's <code>src/main.rs</code>, replace the <code>fs::read_to_string</code> line with <code>let contents = include_str!("hello.html");</code>, then <code>cargo build</code>. The compiler warns that <code>fs</code> is now an unused import: read the warning, then remove <code>fs,</code>. Run the binary from another folder and <code>curl</code> it.</li>
+</ol>
+
+<div class="note"><strong>Tooling aside: clippy and the Copilot instructions.</strong> The host README suggests <code>cargo clippy -- -D warnings</code>; it passes on this crate today. The <a href="../.github/README.md"><code>rust/.github/</code></a> folder holds instruction files copied from Ranrar/rustic-prompt, such as <a href="../.github/instructions/rust/linthunter.instructions.md"><code>linthunter.instructions.md</code></a> for tracing clippy lints. GitHub's docs put repository instructions in a <code>.github</code> folder “in the root of your repository”, and path-specific files need an <code>applyTo</code> glob in their frontmatter.<sup class="cite"><a href="https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions">[4]</a></sup> These sit in <code>rust/.github/</code> and have only a <code>description</code>, so it's safest to treat them as prompts to paste in (the folder's README describes that “chat mode”), not as instructions Copilot loads by itself.</div>
+
+<div class="win"><strong>Your win:</strong> you can read a raw HTTP response, say which line of Rust wrote each part of it, and explain why the server cares which folder you start it from.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="The browser ends the request head with an empty line, so take_while stops there.">
+    <legend>1. How does <code>handle_connection</code> know the request head has ended?</legend>
+    <label><input type="radio" name="q1" value="a"> The client closes the TCP connection</label>
+    <label><input type="radio" name="q1" value="b"> It reads exactly Content-Length bytes first</label>
+    <label><input type="radio" name="q1" value="c"> It reaches the first empty line</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="incoming() yields connection attempts, and an attempt can fail.">
+    <legend>2. Why is each item from <code>listener.incoming()</code> a <code>Result</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> Each item is an attempt, which can fail</label>
+    <label><input type="radio" name="q2" value="b"> The port might already be in use elsewhere</label>
+    <label><input type="radio" name="q2" value="c"> The incoming request might not be valid HTTP</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="The relative path is looked up from the folder the program was started in, not from the source file.">
+    <legend>3. Started from <code>rust/</code>, the server panics on the first request. Why?</legend>
+    <label><input type="radio" name="q3" value="a"> Port 7878 is only allowed inside host</label>
+    <label><input type="radio" name="q3" value="b"> hello.html is found from the start folder</label>
+    <label><input type="radio" name="q3" value="c"> Cargo rebuilds the binary without its HTML</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Both panic on Err; expect uses your message, which helps when debugging.">
+    <legend>4. What does <code>expect("…")</code> give you that <code>unwrap()</code> doesn't?</legend>
+    <label><input type="radio" name="q4" value="a"> It retries the failed call once more</label>
+    <label><input type="radio" name="q4" value="b"> It panics with the message you chose</label>
+    <label><input type="radio" name="q4" value="c"> It returns the error to the caller</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html">The Rust Book, 21.1 Building a Single-Threaded Web Server</a>. You've built the first half; read “Validating the Request and Selectively Responding” and “Refactoring” to see the 404 your server is missing.</p>
+<p>Keep the <a href="../reference/rust-tools-and-std.html">cheat sheet and glossary</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why is it <code>BufReader::new(&amp;stream)</code> with an <code>&amp;</code>, but <code>mut stream</code> in the function signature?”, or “what would two slow requests at once do to this server?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-cargo-and-your-first-binary.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-ping-bytes-checksums-and-tests.html">Next: 0003 Ping: bytes, checksums and tests</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

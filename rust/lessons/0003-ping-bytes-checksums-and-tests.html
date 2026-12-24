@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Ping: bytes, checksums and tests</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Rust · Lesson 0003 · about 15 minutes</div>
+  <h1>Ping: bytes, checksums and tests</h1>
+  <p class="lede">Build an ICMP Echo Request byte by byte, send it without root, and prove the checksum with unit tests.</p>
+</header>
+
+<p><strong>Mission link:</strong> <code>host/</code> spoke text over TCP. <code>ping/</code> goes a layer down: you write every byte of the packet yourself, and Rust's tests tell you whether you got them right before the network does.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what separates the headers of an HTTP response from its body? Why is each item from <code>listener.incoming()</code> a <code>Result</code>? What's the difference between <code>unwrap</code> and <code>expect</code>? And from lesson 0001: where does <code>cargo build</code> put the binary? Check against <a href="0002-a-web-server-from-std.html">lesson 0002</a> and <a href="0001-cargo-and-your-first-binary.html">lesson 0001</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ping/src/main.rs"><code>ping/src/main.rs</code></a> and <a href="../ping/Cargo.toml"><code>ping/Cargo.toml</code></a>, which depends on <code>socket2 = "0.6.1"</code>. Three excerpts:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4))?;
+let udp: UdpSocket = sock.into();</pre>
+<pre>packet.push(8u8); // type: Echo Request
+packet.push(0u8); // code
+packet.push(0u8); // checksum hi (placeholder)
+packet.push(0u8); // checksum lo (placeholder)
+packet.extend_from_slice(&amp;identifier.to_be_bytes());
+packet.extend_from_slice(&amp;sequence.to_be_bytes());
+packet.extend_from_slice(payload);</pre>
+<pre>#[cfg(target_os = "macos")]
+const IP_HEADER_LEN: usize = 20;
+#[cfg(not(target_os = "macos"))]
+const IP_HEADER_LEN: usize = 0;</pre>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>The packet.</strong> RFC 792 defines Echo as type 8 and Echo Reply as type 0, followed by a code, a checksum, an identifier and a sequence number; the reply sends the identifier and sequence back unchanged, so you can match it to your request.<sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc792">[1]</a></sup> Multi-byte fields go on the wire big-endian: <code>to_be_bytes</code> returns the integer “in big-endian (network) byte order.”<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.u16.html">[2]</a></sup></li>
+  <li><strong>The checksum</strong> is “the 16-bit ones's complement of the one's complement sum of the ICMP message”, computed with the checksum field set to zero, and an odd last byte padded with zero.<sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc792">[1]</a></sup> That's <code>icmp_checksum</code>: add 16-bit words with <code>wrapping_add</code> (“wrapping around at the boundary of the type”<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.u16.html">[2]</a></sup>), fold the carries back in, then flip every bit with <code>!</code>. A neat property: checksum a packet that already has its checksum filled in, and you get 0. Your tests rely on that.</li>
+  <li><strong>Ping without root.</strong> A raw socket needs privileges, but “you can create a UDP socket with a protocol flag, which allows you to send the ping rootless.”<sup class="cite"><a href="https://bou.ke/blog/rust-ping/">[3]</a></sup> <code>socket2::Socket::new</code> takes a domain, a type and an optional protocol,<sup class="cite"><a href="https://docs.rs/socket2/latest/socket2/struct.Socket.html">[4]</a></sup> and a <code>Socket</code> “can be freely converted into the network primitives provided by the standard library”, which is what <code>.into()</code> to <code>UdpSocket</code> does.<sup class="cite"><a href="https://docs.rs/socket2/latest/socket2/struct.Socket.html">[4]</a></sup></li>
+  <li><strong>macOS is different.</strong> “macOS includes the IP header in the response, Linux does not”, and the checksum is “calculated by kernel on Linux, required on macOS.”<sup class="cite"><a href="https://bou.ke/blog/rust-ping/">[3]</a></sup> The <code>cfg</code> attribute “conditionally includes the form to which it is attached”, so only one <code>IP_HEADER_LEN</code> exists in any build.<sup class="cite"><a href="https://doc.rust-lang.org/reference/conditional-compilation.html">[5]</a></sup></li>
+  <li><strong>Errors flow up with <code>?</code>.</strong> <code>main</code> returns <code>Result&lt;(), Box&lt;dyn Error&gt;&gt;</code>; read <code>Box&lt;dyn Error&gt;</code> as “any kind of error.” On <code>Err</code>, <code>?</code> returns it from the function “as if we had used the <code>return</code> keyword”, and a <code>main</code> that returns <code>Err</code> exits non-zero.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[6]</a></sup> Parsing uses <code>data.first()</code> and <code>data.get(1)</code>, which return <code>None</code> rather than panicking when the reply is short,<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.slice.html">[7]</a></sup> and <code>ok_or("…")</code> turns that <code>None</code> into an error <code>?</code> can return.</li>
+  <li><strong>Tests live beside the code.</strong> <code>#[cfg(test)]</code> means the <code>tests</code> module is compiled “only when you run <code>cargo test</code>, not when you run <code>cargo build</code>”; <code>use super::*</code> brings the outer functions into scope; <code>#[test]</code> marks a test.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch11-03-test-organization.html">[8]</a></sup><sup class="cite"><a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">[9]</a></sup></li>
+</ol>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run the tests first, from the repo root:
+<pre>cd rust/ping
+cargo test</pre>
+  Three pass: two checksum round trips (even and odd payload lengths) and <code>build_echo_request_sets_checksum</code>. You'll also see <code>warning: Cargo.toml: unused manifest key: package.source</code>; see the note below.</li>
+  <li>Ping something. No <code>sudo</code> needed on macOS:
+<pre>cargo run                       # defaults: 1.1.1.1, payload "hello"
+cargo run -- 127.0.0.1 dojo     # your own machine, your own payload</pre>
+  You should see a line such as <code>Received ICMP reply from 127.0.0.1:0: type=0, code=0, sequence=1, payload=[100, 111, 106, 111], rtt_ms=0.117</code>. Type 0 is Echo Reply. The payload is printed as bytes: 100, 111, 106, 111 is “dojo” in ASCII.</li>
+  <li><strong>Break it on purpose:</strong> make a scratch copy from the repo root, then in the copy's <code>src/main.rs</code> delete the <code>!</code> in <code>!(sum as u16)</code> at the end of <code>icmp_checksum</code>. Predict: how many tests fail, and what does <code>cargo run</code> do now that macOS gets a bad checksum?
+<pre>cp -r rust/ping tmp/rust-ping
+cd tmp/rust-ping
+# edit src/main.rs, then:
+cargo test
+cargo run</pre>
+  When this lesson was written, all three tests failed, and <code>cargo run</code> waited the full three-second read timeout, then reported <code>recv_from failed: Resource temporarily unavailable (os error 35)</code>. That's the timeout: on Unix a read timeout “typically returns an error of the kind <code>WouldBlock</code>.”<sup class="cite"><a href="https://doc.rust-lang.org/std/net/struct.UdpSocket.html">[10]</a></sup> The tests caught in milliseconds what the network took three seconds to tell you. Put the <code>!</code> back.</li>
+  <li><strong>Your turn:</strong> in the scratch copy, add a fourth test inside <code>mod tests</code>, called <code>echo_request_header_layout</code>, that builds a packet with <code>build_echo_request(1, 2, b"hi")</code> and checks with <code>assert_eq!</code> that byte 0 is 8, byte 1 is 0, and the length is 8 + 2. Run <code>cargo test</code> (4 pass), then <code>cargo test checksum</code> to run only the tests whose names contain “checksum”.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">[9]</a></sup></li>
+</ol>
+
+<div class="note"><strong>Things to notice in this code (not fixed, on purpose):</strong>
+<ul>
+  <li><code>source ="https://bou.ke/blog/rust-ping"</code> in <code>[package]</code> isn't a Cargo key, so every build warns. Cargo ignores <code>[package.metadata]</code> without warning; for a link, <code>repository</code> or a comment would do.<sup class="cite"><a href="https://doc.rust-lang.org/cargo/reference/manifest.html">[11]</a></sup></li>
+  <li><code>cargo run -- localhost</code> fails with <code>Socket is not connected</code>. On this Mac <code>localhost</code> resolves to <code>::1</code> (IPv6) first, and <code>send_to</code> only uses the first address and errors “when the IP version of the local socket does not match”.<sup class="cite"><a href="https://doc.rust-lang.org/std/net/struct.UdpSocket.html">[10]</a></sup> Use an IPv4 address.</li>
+  <li>The reply's type and identifier are printed but never checked, so the code takes the first datagram it receives as “the reply”. RFC 792's identifier exists for exactly this matching.<sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc792">[1]</a></sup></li>
+  <li><a href="../ping/README.md"><code>ping/README.md</code></a> hard-codes an old path (<code>/Users/abuxton/src/github/dojo/…</code>), and its “Tests” section has no command in it: it's <code>cargo test</code>.</li>
+</ul></div>
+
+<div class="win"><strong>Your win:</strong> you can build a protocol packet from its RFC, check it with a unit test, and send it with a socket from a crate.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="A correct ones' complement checksum makes the whole packet sum to zero, so recomputing gives 0.">
+    <legend>1. Why do the tests expect <code>icmp_checksum(&amp;packet)</code> to be 0 once the checksum is filled in?</legend>
+    <label><input type="radio" name="q1" value="a"> A correct checksum makes the whole sum zero</label>
+    <label><input type="radio" name="q1" value="b"> The kernel clears the checksum before sending it</label>
+    <label><input type="radio" name="q1" value="c"> Zero is the checksum of every echo request</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="macOS hands you the 20-byte IPv4 header before the ICMP message; Linux doesn't.">
+    <legend>2. Why does the code skip 20 bytes of the reply, but only on macOS?</legend>
+    <label><input type="radio" name="q2" value="a"> macOS pads every reply with twenty zeros</label>
+    <label><input type="radio" name="q2" value="b"> Linux sends a shorter ICMP header back</label>
+    <label><input type="radio" name="q2" value="c"> macOS includes the IPv4 header in replies</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="#[cfg(test)] compiles the module only for cargo test, so it adds nothing to the built binary.">
+    <legend>3. What does <code>#[cfg(test)]</code> on <code>mod tests</code> do?</legend>
+    <label><input type="radio" name="q3" value="a"> Runs the tests every time the program starts</label>
+    <label><input type="radio" name="q3" value="b"> Compiles the module only when running cargo test</label>
+    <label><input type="radio" name="q3" value="c"> Hides the module from the rest of main.rs</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="? returns the Err from main early; main returning Err makes the program exit non-zero.">
+    <legend>4. <code>Socket::new(…)?</code> fails inside <code>main</code>. What happens?</legend>
+    <label><input type="radio" name="q4" value="a"> The program panics and prints a backtrace</label>
+    <label><input type="radio" name="q4" value="b"> main returns the error and exits non-zero</label>
+    <label><input type="radio" name="q4" value="c"> The call is retried until the timeout</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">The Rust Book, 11.1 How to Write Tests</a>, then <a href="https://doc.rust-lang.org/book/ch11-03-test-organization.html">11.3 Test Organization</a>. 11.3 explains why a crate with only <code>main.rs</code> can't have integration tests in <code>tests/</code>, which is the next step for <code>ping</code>.</p>
+<p>For the bytes themselves, read the “Echo or Echo Reply Message” page of <a href="https://www.rfc-editor.org/rfc/rfc792">RFC 792</a>. Keep the <a href="../reference/rust-tools-and-std.html">cheat sheet and glossary</a> to hand.</p>
+<p><strong>Practice:</strong> the <a href="../../aoc25/README.md">Advent of Code 2025 course</a> is Rust too, and a good place to use <code>Result</code>, <code>?</code> and unit tests again.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I check the reply's identifier before accepting it?”, or “what would it take to move <code>icmp_checksum</code> into a <code>lib.rs</code>?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-a-web-server-from-std.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../../aoc25/README.md">Next: practise in Advent of Code 2025</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

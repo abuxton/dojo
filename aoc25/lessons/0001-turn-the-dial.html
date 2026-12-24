@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Turn the dial: remainders and Result</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0001 · Day 1 · about 15 minutes</div>
+  <h1>Turn the dial: remainders and <code>Result</code></h1>
+  <p class="lede">Read your solution's <code>main</code> line by line, and use <code>rem_euclid</code> so a value wraps round a circle in both directions.</p>
+</header>
+
+<p><strong>Mission link:</strong> every day from 1 to 9 starts with the same dozen lines: read a path, read a file, hand back an error if it goes wrong. Once you can explain those lines from memory, you can read the start of any of your solutions without help. Day 1's puzzle is <a href="https://adventofcode.com/2025/day/1">on the Advent of Code site</a>; read it there, as this lesson doesn't repeat it.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day1/src/main.rs"><code>day1/src/main.rs</code></a>.</p>
+<pre style="white-space: pre-wrap">fn main() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
+    let path = std::env::args().nth(1).unwrap_or_else(|| DEFAULT_INPUT_FILE.to_string());
+    let input = fs::read_to_string(path)?;
+    let (part1, part2) = solve(&amp;input);
+    println!("part1: {}", part1);
+    println!("part2: {}", part2);
+    Ok(())
+}</pre>
+<p>And the line that turns the dial:</p>
+<pre>pos = match dir {
+    'L' | 'l' =&gt; (pos - steps).rem_euclid(100),
+    'R' | 'r' =&gt; (pos + steps).rem_euclid(100),
+    _ =&gt; panic!("invalid direction: {}", dir),
+};</pre>
+
+<h2>The Rust idea: <code>main</code> can fail politely</h2>
+<ul>
+  <li><code>Box&lt;dyn Error&gt;</code>: the Book says “for now, you can read <code>Box&lt;dyn Error&gt;</code> to mean ‘any kind of error.’”<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[1]</a></sup> If <code>main</code> returns <code>Err</code>, the program exits with a nonzero code.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[1]</a></sup></li>
+  <li><code>?</code> after <code>read_to_string</code>: if it's <code>Ok</code>, you get the value inside; if it's <code>Err</code>, “the <code>Err</code> will be returned from the whole function as if we had used the <code>return</code> keyword”.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">[1]</a></sup> A missing file gives a clean error, not a crash.</li>
+  <li><code>std::env::args()</code> is an iterator over the command-line arguments, and the first one is the program's own name.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch12-01-accepting-command-line-arguments.html">[2]</a></sup> So <code>.nth(1)</code> is the first argument <em>you</em> type, and <code>unwrap_or_else</code> supplies the default file when you type none. Arguments for your program go after <code>--</code> in <code>cargo run -- file.txt</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch12-01-accepting-command-line-arguments.html">[2]</a></sup></li>
+  <li><code>'L' | 'l'</code> uses <code>|</code>, “the pattern <em>or</em> operator”. A <code>match</code> must cover every value or it won't compile, which is why the last arm is <code>_</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html">[3]</a></sup></li>
+</ul>
+
+<h2>The algorithm idea: arithmetic on a circle</h2>
+<p>A dial of 100 positions is arithmetic modulo 100. Going left can take you below zero, so you need a remainder that is never negative. <code>rem_euclid</code> “calculates the least nonnegative remainder”: the docs give <code>(-7).rem_euclid(4) == 1</code>.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.i64.html#method.rem_euclid">[4]</a></sup> Rust's plain <code>%</code> keeps the sign of the left-hand number: run it and <code>-7 % 4</code> prints <code>-3</code>.</p>
+<p>Part 2 counts every click that lands on zero, and a single turn can be over a thousand clicks. <code>hits_in_rotation</code> doesn't step through them. It works out the first click <code>k_first</code> that lands on zero, then adds one more for each full 100 clicks left:</p>
+<pre>1 + ((steps - k_first) / 100) as usize</pre>
+<p>That's the habit to keep from day 1: when a loop would count something regular, look for the formula.</p>
+
+<div class="warn"><strong>Spot the bug:</strong> <a href="../day1/Cargo.toml"><code>day1/Cargo.toml</code></a> says <code>name = "day2"</code>. The package name is “the default name of inferred lib and bin targets”,<sup class="cite"><a href="https://doc.rust-lang.org/cargo/reference/manifest.html">[5]</a></sup> so day 1 builds a program called <code>day2</code>. On its own that's harmless. When days 1 and 2 shared one build folder during the checks for this course, each overwrote the other's binary.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run the tests, then the program, from the day's folder:
+<pre>cd aoc25/day1
+cargo test
+cargo run
+cargo run -- my_input.txt</pre>
+  <code>cargo test</code> reports <code>2 passed</code>. With no argument, <code>cargo run</code> reads <code>example_input.txt</code>. The last line needs your own puzzle input saved as <code>my_input.txt</code>; it's git-ignored, so it stays private.</li>
+  <li><strong>Break it on purpose:</strong> make a scratch copy from <code>aoc25/</code>: <code>cp -r day1 ../tmp/day1-scratch &amp;&amp; cd ../tmp/day1-scratch</code>. Change the <code>'L'</code> arm to <code>(pos - steps) % 100</code>. Predict: do the tests still pass? Run <code>cargo test</code>. They do. Now add <code>eprintln!("pos = {pos}");</code> just before <code>if pos == 0</code> and <code>cargo run</code>: you'll see negative positions. The answers survive only because a multiple of 100 still gives <code>0</code> with <code>%</code>, and <code>hits_in_rotation</code> calls <code>rem_euclid</code> again. Correct by luck is still luck.</li>
+  <li><strong>Your turn:</strong> in the scratch copy, add a test of your own inside <code>mod tests</code>. Work out by hand what <code>solve("R250\n")</code> should return from the start position of 50, then check with <code>assert_eq!</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html">[6]</a></sup> (It's <code>(1, 3)</code>: the turn ends on 0, and three of its clicks land on 0.)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can read the start of every solution in this folder, and you know when <code>%</code> isn't the remainder you want.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="? hands back the Err from the whole function, as if you had written return.">
+    <legend>1. What does <code>?</code> do when <code>read_to_string</code> returns an <code>Err</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> Panics and prints a stack trace</label>
+    <label><input type="radio" name="q1" value="b"> Returns that error from the function</label>
+    <label><input type="radio" name="q1" value="c"> Replaces it with an empty string</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="rem_euclid gives the least nonnegative remainder, so it's 98. -2 % 100 would be -2.">
+    <legend>2. What is <code>(-2i64).rem_euclid(100)</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> <code>-2</code></label>
+    <label><input type="radio" name="q2" value="b"> <code>2</code></label>
+    <label><input type="radio" name="q2" value="c"> <code>98</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="args() starts with the program's own name, so nth(1) is the first argument you type.">
+    <legend>3. Why does <code>main</code> use <code>.nth(1)</code> and not <code>.nth(0)</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> The first argument is the program name</label>
+    <label><input type="radio" name="q3" value="b"> Iterators in Rust start counting from one</label>
+    <label><input type="radio" name="q3" value="c"> Cargo adds a hidden argument before yours</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="The bin target takes its name from the package name, so day 1's program is called day2.">
+    <legend>4. What does <code>name = "day2"</code> in <code>day1/Cargo.toml</code> change?</legend>
+    <label><input type="radio" name="q4" value="a"> Which input file is read by default</label>
+    <label><input type="radio" name="q4" value="b"> The name of the program cargo builds</label>
+    <label><input type="radio" name="q4" value="c"> Which Rust edition the code compiles with</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html">The Rust Book, 9.2: Recoverable errors with <code>Result</code></a>. Read from “A Shortcut for Propagating Errors: the <code>?</code> Operator” to the end. Every day in this course uses it.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between <code>unwrap_or</code> and <code>unwrap_or_else</code>?”, or “why is the last arm of the <code>match</code> a <code>panic!</code> and not an error?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-count-each-id-once.html">Next: 0002 Count each ID once</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

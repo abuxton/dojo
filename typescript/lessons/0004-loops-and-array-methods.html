@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Loops and array methods</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0004 · about 15 minutes</div>
+  <h1>Loops and array methods</h1>
+  <p class="lede">Pick the right loop, chain <code>filter</code>, <code>map</code> and <code>reduce</code>, and know which array mistakes the checker can't catch.</p>
+</header>
+
+<p><strong>Mission link:</strong> a web service spends its life turning one list into another: all the labs into a JSON list, the matching items into a page. Array methods with typed callbacks are how you do that without a crash.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0002-let-the-compiler-infer.html">0002</a>, <a href="0003-typed-functions.html">0003</a>.)</p>
+<ol>
+  <li>Inside a function, what's the type of an optional parameter <code>title?: string</code>?</li>
+  <li>Read this type aloud: <code>(n: number) =&gt; number</code>.</li>
+  <li>What does <code>const city = "London"</code> infer, and why not <code>string</code>?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab04-loops-arrays/loops.ts"><code>lab04-loops-arrays/loops.ts</code></a> and its <a href="../lab04-loops-arrays/README.md">lab README</a>.</p>
+<pre>const fruits: string[] = ["apple", "banana", "cherry"];
+for (const fruit of fruits) {
+  console.log(`  🍎 ${fruit}`);
+}
+
+const numbers: number[] = [1, 2, 3, 4, 5];
+const squared = numbers.map((n) =&gt; n * n);
+const evens = numbers.filter((n) =&gt; n % 2 === 0);
+const sum = numbers.reduce((acc, n) =&gt; acc + n, 0);
+
+function sumAll(...nums: number[]): number {
+  return nums.reduce((acc, n) =&gt; acc + n, 0);
+}</pre>
+
+<h2>The idea</h2>
+<h3>Three loops</h3>
+<p>A <code>for</code> loop “repeats until a specified condition evaluates to false”; a <code>while</code> runs “as long as a specified condition evaluates to <code>true</code>”; <code>for...of</code> iterates over the <em>values</em> of an iterable such as an array.<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration">[1]</a></sup> Don't confuse it with <code>for...in</code>, which “iterates over property names”:<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration">[1]</a></sup> on an array you get the indexes, as strings.</p>
+
+<h3>The types flow through</h3>
+<p>Notice the callbacks have no annotations. Because <code>numbers</code> is a <code>number[]</code>, TypeScript knows each <code>n</code> is a number, and infers <code>squared</code> and <code>evens</code> as <code>number[]</code>. You annotated the array once; the types flow through the chain.</p>
+
+<h3><code>reduce</code> and its starting value</h3>
+<p><code>reduce</code> runs a “reducer” callback on each element, “passing in the return value from the calculation on the preceding element”.<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">[2]</a></sup> The <code>0</code> is the <code>initialValue</code>. Leave it out on an empty array and it throws a <code>TypeError</code>.<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">[2]</a></sup> The checker doesn't know the array will be empty, so it can't warn you. Types catch wrong <em>kinds</em> of value, not wrong <em>amounts</em>.</p>
+
+<h3>Spread and rest: the same dots, opposite jobs</h3>
+<p>“Spread syntax ‘expands’ an array into its elements, while rest syntax collects multiple elements and ‘condenses’ them into a single element.”<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax">[3]</a></sup> <code>[...fruits, "date"]</code> spreads; <code>sumAll(...nums: number[])</code> collects. A rest parameter's annotation “must be of the form <code>Array&lt;T&gt;</code> or <code>T[]</code>, or a tuple type”.<sup class="cite"><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html">[4]</a></sup></p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>typescript/</code>, run the lab:
+<pre>npx ts-node lab04-loops-arrays/loops.ts</pre>
+  The last line is <code>── Rest params — sumAll(1,2,3,4) = 10</code>.</li>
+  <li><strong>Break it on purpose,</strong> in a scratch copy:
+<pre>mkdir -p tmp
+cp lab04-loops-arrays/loops.ts tmp/loops.ts
+echo 'export {};' &gt;&gt; tmp/loops.ts</pre>
+  Add to the end of <code>tmp/loops.ts</code>:
+<pre>const empty: number[] = [];
+console.log(empty.reduce((acc, n) =&gt; acc + n, 0));
+console.log(empty.reduce((acc, n) =&gt; acc + n));</pre>
+  Predict, then run <code>npx tsc --noEmit -p .</code> (no errors) and <code>npx ts-node tmp/loops.ts</code>: it prints <code>0</code>, then dies with <code>TypeError: Reduce of empty array with no initial value</code>.</li>
+  <li>Now add <code>fruits.push(3);</code> and run <code>tsc</code> again. That one it does catch: <code>TS2345: Argument of type 'number' is not assignable to parameter of type 'string'</code>.</li>
+  <li><strong>Your turn:</strong> delete those lines. In one chained expression, take the odd numbers from <code>numbers</code>, multiply each by 10 and add them up. You should get <code>90</code>. Then loop over <code>fruits</code> with <code>for...in</code> and print <code>typeof</code> each key: three <code>string</code>s.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can transform a typed array with a chain of methods, and you know an empty <code>reduce</code> needs a starting value.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="for...of gives values; for...in gives property names, which for an array are the indexes.">
+    <legend>1. <code>for (const x in ["a", "b"])</code>: what is <code>x</code> on each pass?</legend>
+    <label><input type="radio" name="q1" value="a"> The indexes "0" and "1"</label>
+    <label><input type="radio" name="q1" value="b"> The values "a" and "b"</label>
+    <label><input type="radio" name="q1" value="c"> The numbers 0 and 1</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="With no initial value and no elements, reduce has nothing to start from and throws.">
+    <legend>2. <code>[].reduce((a, n) =&gt; a + n)</code> with no starting value. What happens?</legend>
+    <label><input type="radio" name="q2" value="a"> It returns zero for you automatically</label>
+    <label><input type="radio" name="q2" value="b"> The checker refuses to compile it</label>
+    <label><input type="radio" name="q2" value="c"> It throws a TypeError at runtime</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="map returns a new array of whatever the callback returns: strings here.">
+    <legend>3. What type does TypeScript infer for <code>numbers.map((n) =&gt; `#${n}`)</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>number[]</code></label>
+    <label><input type="radio" name="q3" value="b"> <code>string[]</code></label>
+    <label><input type="radio" name="q3" value="c"> <code>any[]</code></label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="In a parameter list, ... is rest: it collects the arguments into an array.">
+    <legend>4. In <code>function sumAll(...nums: number[])</code>, what do the three dots do?</legend>
+    <label><input type="radio" name="q4" value="a"> Expand an array into separate arguments</label>
+    <label><input type="radio" name="q4" value="b"> Copy the array so nothing changes</label>
+    <label><input type="radio" name="q4" value="c"> Collect the arguments into one array</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">MDN: Array.prototype.reduce()</a>. Read the description of <code>initialValue</code> and the “Edge cases” section. Loops are plain JavaScript, so MDN is the authority.</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “when is a plain <code>for</code> loop better than <code>map</code>?”, or “what does <code>forEach</code> return, and why does it matter?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0003-typed-functions.html">Previous: 0003</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0005-describe-data-with-interfaces.html">Next: 0005 Describe data with interfaces</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

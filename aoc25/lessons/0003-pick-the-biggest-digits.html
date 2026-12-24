@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Pick the biggest digits: iterator chains and greedy choice</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0003 · Day 3 · about 15 minutes</div>
+  <h1>Pick the biggest digits: iterator chains and greedy choice</h1>
+  <p class="lede">Read a chain of <code>map</code>, <code>filter</code> and <code>collect</code> as a pipeline, and see why “take the biggest digit you can afford” is always right.</p>
+</header>
+
+<p><strong>Mission link:</strong> AI-written Rust is full of iterator chains. If you can read one aloud, step by step, you can check it. Day 3's puzzle is <a href="https://adventofcode.com/2025/day/3">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what does <code>HashSet::insert</code> return for a value already in the set? What happens to an overflowing multiplication in a release build? Which files in <code>src/</code> does Cargo compile? Check against <a href="0002-count-each-id-once.html">lesson 0002</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day3/src/main.rs"><code>day3/src/main.rs</code></a>. Turning one line of text into digits:</p>
+<pre>let digits: Vec&lt;u8&gt; = line
+    .chars()
+    .filter(|c| c.is_ascii_digit())
+    .map(|c| c as u8 - b'0')
+    .collect();</pre>
+<p>And the heart of part 2, choosing <code>k</code> digits in order:</p>
+<pre>for i in 0..k {
+    // we must pick position in [start ..= n - (k - i)]
+    let end = n - (k - i);
+    let mut best_pos = start;
+    let mut best_digit = digits[start];</pre>
+
+<h2>The Rust idea: a pipeline that runs at the end</h2>
+<ul>
+  <li><strong>Lazy:</strong> “iterators are <em>lazy</em>, meaning they have no effect until you call methods that consume the iterator”.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch13-02-iterators.html">[1]</a></sup> <code>chars()</code>, <code>filter</code> and <code>map</code> only describe the work.</li>
+  <li><strong>Adapters</strong> make a new iterator: <code>filter</code> keeps an item when its closure returns <code>true</code>; <code>map</code> changes each item.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch13-02-iterators.html">[1]</a></sup> <strong>Consumers</strong> do the work: <code>collect</code> builds a collection (here a <code>Vec&lt;u8&gt;</code>, chosen by the type on the left) and <code>sum</code> adds the items up.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch13-02-iterators.html">[1]</a></sup></li>
+  <li><strong>Closures:</strong> <code>|c| c.is_ascii_digit()</code> is an anonymous function; the parameters go between the bars.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch13-01-closures.html">[2]</a></sup> Where a named function already fits, you can pass it instead: <code>solve</code> uses <code>.map(str::trim)</code>.</li>
+  <li><strong><code>c as u8 - b'0'</code>:</strong> <code>b'0'</code> is a byte literal, a <code>u8</code>,<sup class="cite"><a href="https://doc.rust-lang.org/reference/tokens.html">[3]</a></sup> with the value 48. The character <code>'7'</code> is 55, so subtracting gives the digit 7.</li>
+</ul>
+<p>Read the whole of <code>solve</code> top to bottom as one sentence: “for each line, trimmed, that isn't empty, work out the best two-digit value; add them all up.”</p>
+
+<h2>The algorithm idea: greedy, with something left over</h2>
+<p>To make the largest <em>k</em>-digit number from a row of digits without reordering them, the first digit matters most. So pick the biggest digit you can, but only from positions that still leave enough digits after it for the rest. That's the window <code>start ..= n - (k - i)</code>. Then start the next search just after the digit you took.</p>
+<ul>
+  <li>The comparison is <code>d &gt; best_digit</code>, strictly greater, so on a tie it keeps the <em>earliest</em> one, which leaves the most digits to choose from later.</li>
+  <li>It stops early on a 9, as nothing beats it.</li>
+  <li>Part 1 solved the <em>k</em> = 2 case another way, with a <code>suffix_max</code> array (the largest digit from each position to the end). Part 2 replaced that with one general function.</li>
+</ul>
+
+<div class="note"><strong>Clippy says:</strong> “the loop variable <code>pos</code> is used to index <code>digits</code>”. It's suggesting an iterator in place of <code>for pos in (start + 1)..=end</code>. Here the index is also the answer (<code>best_pos</code>), so the loop is a fair choice. Reading a warning and deciding is part of the mission.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it:
+<pre>cd aoc25/day3
+cargo test
+cargo run</pre>
+  Four tests pass; two numbers print, one per part. Day 3 reads <code>input.txt</code> by default.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day3 ../tmp/day3-scratch &amp;&amp; cd ../tmp/day3-scratch</code>. In <code>solve_part2</code>, change <code>const K: usize = 12;</code> to <code>2</code>. Predict which test fails, and what its <code>left</code> value will be. Run <code>cargo test</code>: the part 2 test fails, and <code>left</code> is the same number the part 1 test expects. The general greedy function and the special <em>k</em> = 2 method agree.</li>
+  <li><strong>Your turn:</strong> in the scratch copy, add a test to <code>mod tests</code>: for the digits of <code>"5193"</code>, what should <code>max_subsequence_value(&amp;digits, 3)</code> be? Work it out with the window rule first, then <code>assert_eq!</code> it. (<code>593</code>: the first pick may only look at <code>5</code> and <code>1</code>.)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can read an iterator chain as a sentence, and you can explain the greedy window without the code in front of you.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Adapters are lazy. Nothing runs until a consumer such as collect or sum pulls the items through.">
+    <legend>1. You write <code>line.chars().map(|c| c as u8)</code> and stop there. What runs?</legend>
+    <label><input type="radio" name="q1" value="a"> Every character is converted at once</label>
+    <label><input type="radio" name="q1" value="b"> Nothing, until something consumes the iterator</label>
+    <label><input type="radio" name="q1" value="c"> Only the first character is converted</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Taking the first of equal digits leaves more digits after it for the later picks.">
+    <legend>2. Why does the greedy loop use <code>&gt;</code> and not <code>&gt;=</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> It makes the loop run slightly faster</label>
+    <label><input type="radio" name="q2" value="b"> Rust cannot compare <code>u8</code> values with <code>&gt;=</code></label>
+    <label><input type="radio" name="q2" value="c"> Keeping the earliest tie leaves more choices</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="b'0' is the u8 48; subtracting it from a digit character's code gives the digit's value.">
+    <legend>3. What does <code>c as u8 - b'0'</code> produce for <code>c = '4'</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> The number <code>4</code></label>
+    <label><input type="radio" name="q3" value="b"> The number <code>52</code></label>
+    <label><input type="radio" name="q3" value="c"> A compile error</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch13-02-iterators.html">The Rust Book, 13.2: Processing a series of items with iterators</a>. Read “Methods that Consume the Iterator” and “Methods that Produce Other Iterators”.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “rewrite the inner <code>for pos</code> loop as an iterator, and tell me if it's clearer”, or “prove the greedy choice can't miss a bigger number”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-count-each-id-once.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-grids-and-neighbours.html">Next: 0004 Grids and neighbours</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

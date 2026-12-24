@@ -2,6 +2,33 @@
 
 > **Based on:** [jboero/nomados](https://github.com/jboero/nomados) — an experimental project that replaces systemd with HashiCorp Nomad as the Linux init system.
 
+This folder is also a course, made with the `teach` skill: three short lessons that wrap the files below. Why it exists: [MISSION.md](MISSION.md) (a draft, to confirm). Every course in the repo is linked from [the Dojo board](../index.html).
+
+## Lessons
+
+| Lesson | Topic | Files it covers | Run |
+|---|---|---|---|
+| [0001](lessons/0001-nomad-where-init-used-to-be.html) | Nomad where init used to be: PID 1, the Dockerfile and the Compose cluster | `README.md`, `Dockerfile`, `docker-compose.yml` | `docker compose config` |
+| [0002](lessons/0002-server-and-client-agents.html) | Server and client agents in HCL, and what `entrypoint.sh` starts | `config/*.hcl`, `config/init.json`, `entrypoint.sh` | `bash exercises/0002_exec_in_pipeline.sh` |
+| [0003](lessons/0003-batch-and-system-jobs.html) | Batch and system jobs: reading, running and logging | `jobs/hello-world.hcl`, `jobs/system-service.hcl` | `docker exec nomados-dev nomad job run /etc/nomad/jobs/hello-world.hcl` |
+
+Run lesson commands from this `nomados/` folder. You need Docker (with Compose v2); Nomad itself runs inside the containers.
+
+> **Known issues.** The code was generated in one go and has faults the lessons point out rather than fix. The two that matter most: `docker compose config` rejects `cgroupns: host` (Compose calls it `cgroup`), so Option 2 below won't start as written; and the cluster clients' `"raw_exec.enable"` option isn't a key Nomad reads, so the example jobs need dev mode (Option 1). The full list, and what was and wasn't run, is in [NOTES.md](NOTES.md).
+
+## The workspace
+
+| Path | What |
+|---|---|
+| [`MISSION.md`](MISSION.md) | Why this course exists, and what success looks like (draft) |
+| [`RESOURCES.md`](RESOURCES.md) | The official docs the lessons cite, and communities |
+| [`reference/`](reference/) | Printable cheat sheet with glossary: [Nomad for NomadOS](reference/nomad-cheatsheet.html) |
+| [`exercises/`](exercises/) | Small scripts the lessons add (the original files are never changed) |
+| [`learning-records/`](learning-records/) | What's been learned, which steers the next lesson |
+| [`NOTES.md`](NOTES.md) | Teaching notes, what was run, known issues in the code |
+| [`course.json`](course.json) | The course manifest the board reads |
+| [`../index.html`](../index.html) | The Dojo board: every course and lesson |
+
 ---
 
 ## Summary

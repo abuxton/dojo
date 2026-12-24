@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · One module, two major versions</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Go · Lesson 0001 · about 15 minutes</div>
+  <h1>One module, two major versions</h1>
+  <p class="lede">Read every line of <code>go.mod</code>, and say why <code>hello.go</code> needs the <code>quoteV3</code> alias.</p>
+</header>
+
+<p><strong>Mission link:</strong> every Go tool you'll clone, <code>tfvar</code> included, starts with a <code>go.mod</code>. If you can read this small one line by line, you can read theirs.</p>
+
+<h2>The code you wrote</h2>
+<p>In July 2020 you followed the Go blog's “Using Go Modules” post<sup class="cite"><a href="https://go.dev/blog/using-go-modules">[1]</a></sup> as far as its “new major version” step. The result is <a href="../hello/hello.go"><code>hello/hello.go</code></a>:</p>
+<pre>package hello
+
+import (
+	"rsc.io/quote"
+	quoteV3 "rsc.io/quote/v3"
+)
+
+func Hello() string {
+	return quote.Hello()
+}
+
+func Proverb() string {
+	return quoteV3.Concurrency()
+}</pre>
+<p>and <a href="../hello/go.mod"><code>hello/go.mod</code></a>:</p>
+<pre>module example.com/hello
+
+go 1.14
+
+require (
+	golang.org/x/text v0.3.3 // indirect
+	rsc.io/quote v1.5.2
+	rsc.io/quote/v3 v3.1.0
+	rsc.io/sampler v1.3.1 // indirect
+)</pre>
+<p>Next to it sits <a href="../hello/go.sum"><code>hello/go.sum</code></a>, 15 lines of hashes.</p>
+
+<h2>Modules, packages and exported names</h2>
+<ul>
+  <li>A <strong>module</strong> collects “one or more related packages”, and its <code>go.mod</code> specifies the dependencies, “including the Go version and the set of other modules it requires”.<sup class="cite"><a href="https://go.dev/doc/tutorial/create-module">[2]</a></sup> Here the module path is <code>example.com/hello</code> and it holds one package, <code>hello</code>.</li>
+  <li><code>Hello</code> and <code>Proverb</code> start with a capital letter, so code outside the package can call them. Go calls this an <strong>exported name</strong>.<sup class="cite"><a href="https://go.dev/doc/tutorial/create-module">[2]</a></sup></li>
+</ul>
+
+<h2>Why <code>/v3</code> is a different module</h2>
+<p>Go's rule: “If an old package and a new package have the same import path, the new package must be backwards compatible with the old package.” So “starting with major version 2, module paths must have a major version suffix like <code>/v2</code>”.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup> Version 3 of <code>rsc.io/quote</code> is the module <code>rsc.io/quote/v3</code>. To Go it's a separate module, so a build can hold “one <code>rsc.io/quote</code>, one <code>rsc.io/quote/v2</code>, one <code>rsc.io/quote/v3</code>, and so on”.<sup class="cite"><a href="https://go.dev/blog/using-go-modules">[1]</a></sup></p>
+<p>Different paths, same name, though. Both packages begin <code>package quote</code> (run <code>go doc</code> below and look at the first line). In a file, an import with no name takes “the identifier specified in the package clause of the imported package”.<sup class="cite"><a href="https://go.dev/ref/spec#Import_declarations">[4]</a></sup> Two imports called <code>quote</code> would clash, so the second gets an explicit name: <code>quoteV3 "rsc.io/quote/v3"</code>. Your 2020 commit message said as much: “imports can be renamed”.</p>
+
+<h2>Reading <code>go.mod</code> and <code>go.sum</code></h2>
+<table>
+  <tr><th>Line</th><th>Means</th></tr>
+  <tr><td><code>module example.com/hello</code></td><td>The module path. Imports of this module start with it.</td></tr>
+  <tr><td><code>go 1.14</code></td><td>The Go version the module was written for. Since Go 1.21 it's “the minimum required Go version”; before that it was advisory.<sup class="cite"><a href="https://go.dev/doc/toolchain">[5]</a></sup></td></tr>
+  <tr><td><code>rsc.io/quote v1.5.2</code></td><td>A direct requirement: <code>hello.go</code> imports it.</td></tr>
+  <tr><td><code>// indirect</code></td><td>“no package from the required module is directly imported by any package in the main module”.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup> <code>rsc.io/sampler</code> is used by <code>quote</code>, not by you.</td></tr>
+  <tr><td><code>go.sum</code></td><td>“cryptographic hashes of the module's direct and indirect dependencies”. Each line is a module path, a version (maybe ending <code>/go.mod</code>) and a hash. Go checks every download against them.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup></td></tr>
+</table>
+<p><strong>Which version gets built?</strong> Go uses minimal version selection (MVS) to choose one version of each module.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup> Both <code>quote</code> modules ask for <code>rsc.io/sampler v1.3.0</code>; your <code>go.mod</code> asks for <code>v1.3.1</code>. Each is a minimum, so the build gets <code>v1.3.1</code>, the highest of them, and not the newest release (<code>v1.99.99</code>).</p>
+
+<div class="note"><strong>Out of date, and left alone.</strong> <code>go 1.14</code> predates Go 1.17, which made <code>go.mod</code> list every module that provides a transitively imported package, in a separate indirect block.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup> And <code>go.sum</code> still holds lines for <code>rsc.io/sampler v1.99.99</code>: the blog post upgrades to it, sees the test fail, and goes back to <code>v1.3.1</code>.<sup class="cite"><a href="https://go.dev/blog/using-go-modules">[1]</a></sup> Nothing uses them now. Both still build with Go 1.27. See <a href="../NOTES.md">NOTES.md</a>.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>golang/hello/</code>, list the build: one version of each module.
+<pre>go list -m all</pre>
+You should see <code>rsc.io/sampler v1.3.1</code>, and <code>rsc.io/quote</code> and <code>rsc.io/quote/v3</code> as two lines.</li>
+  <li>See who wants <code>sampler</code>, and what each module asks for:
+<pre>go mod why rsc.io/sampler
+go mod graph</pre>
+<code>go mod graph</code> shows <code>rsc.io/quote@v1.5.2 rsc.io/sampler@v1.3.0</code>: MVS's inputs.</li>
+  <li>Check both package names:
+<pre>go doc rsc.io/quote
+go doc rsc.io/quote/v3</pre>
+Both start <code>package quote</code>. Note v3's function names: <code>Concurrency</code>, <code>GoV3</code>, <code>HelloV3</code>.<sup class="cite"><a href="https://pkg.go.dev/rsc.io/quote/v3">[6]</a></sup></li>
+  <li>Ask what tidying would change, without changing anything. <code>-diff</code> makes <code>go mod tidy</code> “not to modify go.mod or go.sum but instead print the necessary changes”.<sup class="cite"><a href="https://go.dev/ref/mod">[3]</a></sup>
+<pre>go mod tidy -diff
+go mod verify</pre>
+The diff deletes the stale <code>go.sum</code> lines (it exits 1 because the diff isn't empty). <code>go mod verify</code> prints <code>all modules verified</code>.</li>
+  <li><strong>Break it on purpose</strong>, in a scratch copy. From the repo root:
+<pre>cp -R golang/hello tmp/go-hello
+cd tmp/go-hello</pre>
+Predict what happens if you delete <code>quoteV3 </code> from the import (keep the path), then run <code>go build ./...</code>. You should get <code>quote redeclared in this block</code>.</li>
+  <li><strong>Your turn:</strong> start a fresh copy, and add <code>func Glass() string</code> that returns <code>quote.Glass()</code>. Run <code>go doc .</code> and find your new exported function in the list.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can explain each line of a <code>go.mod</code>, and why two major versions of one module need two import names.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Both packages say package quote, so the second import needs its own name in the file.">
+    <legend>1. Why does <code>hello.go</code> import <code>rsc.io/quote/v3</code> as <code>quoteV3</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> Go never allows two versions in one build</label>
+    <label><input type="radio" name="q1" value="b"> Both packages are named quote in their source</label>
+    <label><input type="radio" name="q1" value="c"> Aliases make the compiled program run much faster</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Indirect means no package in your module imports it; another dependency does.">
+    <legend>2. What does <code>// indirect</code> after <code>rsc.io/sampler</code> mean?</legend>
+    <label><input type="radio" name="q2" value="a"> It was downloaded through a mirror server</label>
+    <label><input type="radio" name="q2" value="b"> It is only needed by the tests</label>
+    <label><input type="radio" name="q2" value="c"> No package in hello imports it directly</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Every requirement is a minimum; MVS takes the highest minimum, not the newest release.">
+    <legend>3. Both <code>quote</code> modules require <code>sampler v1.3.0</code>; <code>go.mod</code> requires <code>v1.3.1</code>. Which is built?</legend>
+    <label><input type="radio" name="q3" value="a"> v1.3.1, the highest of the minimums</label>
+    <label><input type="radio" name="q3" value="b"> v1.3.0, the version both libraries chose</label>
+    <label><input type="radio" name="q3" value="c"> v1.99.99, the newest version ever published</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="go.sum holds hashes; Go checks each downloaded module against them.">
+    <legend>4. What is <code>go.sum</code> for?</legend>
+    <label><input type="radio" name="q4" value="a"> It lists which packages each file imports</label>
+    <label><input type="radio" name="q4" value="b"> It holds hashes to check downloaded modules</label>
+    <label><input type="radio" name="q4" value="c"> It pins which Go toolchain to use</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://go.dev/blog/using-go-modules">Go blog: “Using Go Modules”</a>. It's the post your code came from. Reread “Adding a dependency on a new major version” and “Upgrading a dependency to a new major version”: the second shows what happens next, when the alias goes away.</p>
+<p>Keep the <a href="../reference/go-modules-and-testing.html">Go modules and testing cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what would <code>go get rsc.io/sampler@latest</code> change in my <code>go.mod</code>?”, “how does <code>tfvar</code>'s <code>go.mod</code> compare with this one?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Course home</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-a-test-that-passes-here.html">Next: 0002 A test that passes on your machine</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

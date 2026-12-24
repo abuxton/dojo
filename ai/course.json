@@ -1,0 +1,22 @@
+{
+  "title": "MCP servers in Python",
+  "subject": "AI",
+  "summary": "A uv project, two FastMCP servers and a Claude Desktop config: what each part does, and what's wrong with it.",
+  "mission": "Give an AI assistant my own tools: small Python MCP servers that do real jobs on my machine, such as adding notes to my Obsidian vault.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "A uv project and its venv", "file": "lessons/0001-a-uv-project-and-its-venv.html",
+     "summary": "pyproject.toml, uv.lock, .python-version, .venv, uv run, inline script metadata",
+     "code": ["main.py", "pyproject.toml", "uv.lock", ".python-version"]},
+    {"id": "0002", "title": "Tools and resources: what a client sees", "file": "lessons/0002-tools-and-resources.html",
+     "summary": "Hosts, clients and stdio; tools vs resources; schemas from type hints",
+     "code": ["server.py", "exercises/0002_list_tools.py"]},
+    {"id": "0003", "title": "A server that writes, wired into a host", "file": "lessons/0003-a-server-that-writes.html",
+     "summary": "A file-writing tool, the working-directory bug, claude_desktop_config.json",
+     "code": ["obsidian_agent.py", "claude_desktop_config_OAI.json", "exercises/0003_note_in_tmp.py"]}
+  ],
+  "reference": [
+    {"title": "MCP servers in Python, with uv", "file": "reference/mcp-python.html"}
+  ]
+}
