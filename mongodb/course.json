@@ -1,0 +1,135 @@
+{
+  "title": "MongoDB for local app development",
+  "subject": "Infrastructure",
+  "summary": "A local MongoDB in Docker, driven from Node.js, mongosh, Compass, Python and Database Tools, then from an agent over MCP.",
+  "mission": "Build confidence using MongoDB in local application projects, without a hosted service.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {
+      "id": "0001",
+      "title": "From app data to a MongoDB document",
+      "file": "lessons/0001-documents-collections-crud.html",
+      "summary": "documents, collections, insert, update, delete",
+      "code": [
+        "lessons/01-crud.mjs",
+        "src/db.mjs",
+        "compose.yaml"
+      ]
+    },
+    {
+      "id": "0002",
+      "title": "Filter, project, sort, and index",
+      "file": "lessons/0002-filter-project-sort-index.html",
+      "summary": "find filters, projections, sort and a first index",
+      "code": [
+        "lessons/02-query-and-index.mjs"
+      ]
+    },
+    {
+      "id": "0003",
+      "title": "Aggregation pipelines",
+      "file": "lessons/0003-aggregation-pipeline.html",
+      "summary": "$unwind, $group, $project and $sort",
+      "code": [
+        "lessons/03-aggregation.mjs"
+      ]
+    },
+    {
+      "id": "0004",
+      "title": "Client configuration",
+      "file": "lessons/0004-client-connection.html",
+      "summary": "MongoClient options from the environment",
+      "code": [
+        "lessons/04-client-configuration.mjs",
+        ".env.example"
+      ]
+    },
+    {
+      "id": "0005",
+      "title": "mongosh queries",
+      "file": "lessons/0005-mongosh-query.html",
+      "summary": "the interactive shell against the lab data",
+      "code": [
+        "labs/05-mongosh.js",
+        "scripts/run-mongosh-lab.sh",
+        "scripts/mongodb-tools-env.sh"
+      ]
+    },
+    {
+      "id": "0006",
+      "title": "Export and backup",
+      "file": "lessons/0006-backup-export.html",
+      "summary": "mongoexport to JSON and mongodump to BSON",
+      "code": [
+        "labs/06-database-tools.md",
+        "scripts/export-lab-data.sh"
+      ]
+    },
+    {
+      "id": "0007",
+      "title": "Compass inspection",
+      "file": "lessons/0007-compass-inspect.html",
+      "summary": "documents, indexes and pipelines in Compass",
+      "code": [
+        "labs/07-compass.md",
+        "scripts/open-compass.sh",
+        "Brewfile"
+      ]
+    },
+    {
+      "id": "0008",
+      "title": "PyMongo driver",
+      "file": "lessons/0008-python-driver.html",
+      "summary": "the same labs from Python with PyMongo",
+      "code": [
+        "labs/08-python.md",
+        "python/requirements.txt",
+        "python/run-labs.sh",
+        "python/mongodb_learning/db.py",
+        "python/lessons/01_crud.py",
+        "python/lessons/02_query_and_index.py",
+        "python/lessons/03_aggregation.py",
+        "python/lessons/04_client_configuration.py"
+      ]
+    },
+    {
+      "id": "0009",
+      "title": "Shell automation",
+      "file": "lessons/0009-shell-automation.html",
+      "summary": "mongosh --eval scripts that print JSON",
+      "code": [
+        "labs/09-shell-automation.md",
+        "scripts/09-shell-automation.sh"
+      ]
+    },
+    {
+      "id": "0010",
+      "title": "MongoDB agent skills",
+      "file": "lessons/0010-mongodb-agent-skills.html",
+      "summary": "choosing among the eight official agent skills",
+      "code": [
+        "skills-lock.json"
+      ]
+    },
+    {
+      "id": "0011",
+      "title": "MongoDB MCP Server",
+      "file": "lessons/0011-mongodb-mcp-server.html",
+      "summary": "a read-only MCP server for an agent",
+      "code": [
+        "mcp.json"
+      ]
+    }
+  ],
+  "reference": [
+    {
+      "title": "Local lab map",
+      "file": "reference/mongodb-local-lab-map.html"
+    },
+    {
+      "title": "Agent skills and MCP quick reference",
+      "file": "reference/mongodb-agent-skills-and-mcp-quick-reference.html"
+    }
+  ]
+}

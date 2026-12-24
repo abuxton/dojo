@@ -1,5 +1,7 @@
 # MongoDB Learning Lab
 
+Part of the Dojo: see [all courses](../index.html). The lessons are in [`lessons/`](lessons/index.html), and [`course.json`](course.json) lists them for the board.
+
 A small, repeatable set of hands-on MongoDB exercises using the official
 Node.js driver. Each lesson writes only to a database whose name starts with
 `mongodb_learning`, and resets its own `lesson_*` collection before running.
