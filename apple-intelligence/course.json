@@ -1,0 +1,44 @@
+{
+  "title": "Apple Intelligence: local graph and Foundation Models",
+  "subject": "AI",
+  "summary": "Inspect the Mac's local Intelligence Platform store read-only, and keep it apart from the documented Foundation Models API.",
+  "mission": "Safely inspect local Intelligence Platform data, and build apps on Foundation Models without assuming access to it.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {
+      "id": "0001",
+      "title": "AFM and the local graph boundary",
+      "file": "lessons/0001-afm-and-local-graph-boundary.html",
+      "summary": "Foundation Models is the app API; the local store is not",
+      "code": [
+        "bin/intelligence-platform"
+      ]
+    },
+    {
+      "id": "0002",
+      "title": "Schema-first local graph inspection",
+      "file": "lessons/0002-schema-first-local-graph-inspection.html",
+      "summary": "map the tables, and look at aggregates before any records",
+      "code": [
+        "bin/intelligence-platform"
+      ]
+    },
+    {
+      "id": "0003",
+      "title": "Schema catalog and safe queries",
+      "file": "lessons/0003-schema-catalog-and-safe-queries.html",
+      "summary": "the 30-table map, dry runs, do-nothing mode, limited previews",
+      "code": [
+        "bin/intelligence-platform",
+        "bin/afm-check.swift"
+      ]
+    }
+  ],
+  "reference": [
+    {
+      "title": "Local inspection reference",
+      "file": "reference/apple-intelligence-local-inspection.html"
+    }
+  ]
+}

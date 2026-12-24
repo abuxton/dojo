@@ -13,7 +13,7 @@ Each folder is a course: the code written while learning something, wrapped in s
 | Puzzles | [Advent of Code 2025, in Rust](aoc25/README.md) |
 | Hardware | [Pico (MicroPython)](Raspberry-pi/pico/README.md) · [Flipper Zero (JS)](flipper/README.md) · [the hardware track](hardware-lessons.html) |
 | Infrastructure | [Ansible](ansible/README.md) · [NomadOS](nomados/README.md) · [Project N.O.M.A.D.](project-nomad/README.md) · [MongoDB](mongodb/README.md) |
-| AI | [MCP servers in Python](ai/README.md) |
+| AI | [MCP servers in Python](ai/README.md) · [Apple Intelligence](apple-intelligence/README.md) |
 
 ## Adding to it
 
