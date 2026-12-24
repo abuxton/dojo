@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Erlang and OTP cheat sheet</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Erlang · Reference</div>
+  <h1>Erlang and OTP cheat sheet</h1>
+  <p class="lede">The four lessons on one sheet, plus a glossary.</p>
+</header>
+
+<h2>The shell</h2>
+<table>
+  <tr><th>Type</th><th>Does</th></tr>
+  <tr><td><code>erl</code></td><td>start the shell, from your terminal</td></tr>
+  <tr><td><code>c(basics).</code></td><td>compile and load <code>basics.erl</code></td></tr>
+  <tr><td><code>f(X).</code></td><td>forget <code>X</code>, so it can be bound again (shell only)</td></tr>
+  <tr><td><code>flush().</code></td><td>print and empty the shell's mailbox</td></tr>
+  <tr><td><code>self().</code> <code>whereis(ada).</code></td><td>the shell's pid; the pid registered as <code>ada</code>, or <code>undefined</code></td></tr>
+  <tr><td><code>q().</code></td><td>quit</td></tr>
+</table>
+
+<h2>Language (lesson 0001)</h2>
+<pre>-module(demo).                  % must match the file name, demo.erl
+-export([size_of/1]).           % name/number of arguments
+
+size_of([])      -&gt; none;                 % clauses end with ;
+size_of(L) when length(L) &gt; 9 -&gt; many;    % guard
+size_of([_ | _]) -&gt; some.                 % the last ends with .</pre>
+<table>
+  <tr><th>Write</th><th>Is</th></tr>
+  <tr><td><code>ok</code>, <code>text</code></td><td>atom</td></tr>
+  <tr><td><code>Name</code>, <code>_Unused</code></td><td>variable, bound once</td></tr>
+  <tr><td><code>{text, From, Body}</code></td><td>tuple</td></tr>
+  <tr><td><code>[Head | Tail]</code></td><td>list</td></tr>
+  <tr><td><code>#{k =&gt; V}</code>, <code>M#{k := New}</code>, <code>#{k := V} = M</code></td><td>map: create, update an existing key, match</td></tr>
+  <tr><td><code>"hi"</code>, <code>&lt;&lt;"hi"&gt;&gt;</code></td><td>string (a list of characters), binary (bytes)</td></tr>
+  <tr><td><code>[F(X) || X &lt;- List, X &gt; 1]</code></td><td>list comprehension</td></tr>
+</table>
+<p>Sources: <a href="https://www.erlang.org/doc/system/data_types.html">Data Types</a>, <a href="https://www.erlang.org/doc/system/patterns.html">Pattern Matching</a>, <a href="https://www.erlang.org/doc/system/ref_man_functions.html">Functions</a>.</p>
+
+<h2>Processes (lesson 0002)</h2>
+<pre>Pid = spawn(Module, Function, [Arg]),
+Pid ! {hello, self()},
+receive
+    {reply, Answer} -&gt; Answer
+after 1000 -&gt;                   % milliseconds
+    timeout
+end.</pre>
+<table>
+  <tr><th></th><th><code>monitor(process, Pid)</code></th><th><code>link(Pid)</code></th></tr>
+  <tr><td>Direction</td><td>one way</td><td>both ways</td></tr>
+  <tr><td>On death</td><td><code>{'DOWN', Ref, process, Pid, Reason}</code></td><td>exit signal; <code>{'EXIT', Pid, Reason}</code> if trapping exits</td></tr>
+</table>
+<p>Sources: <a href="https://www.erlang.org/doc/system/ref_man_processes.html">Processes</a>, <a href="https://www.erlang.org/doc/system/expressions.html">Expressions</a>.</p>
+
+<h2><code>gen_server</code> (lesson 0003)</h2>
+<table>
+  <tr><th>Caller uses</th><th>Callback</th><th>Usually returns</th></tr>
+  <tr><td><code>gen_server:start_link</code></td><td><code>init(Args)</code></td><td><code>{ok, State}</code></td></tr>
+  <tr><td><code>gen_server:call(Ref, Req)</code></td><td><code>handle_call(Req, From, State)</code></td><td><code>{reply, Answer, NewState}</code></td></tr>
+  <tr><td><code>gen_server:cast(Ref, Msg)</code></td><td><code>handle_cast(Msg, State)</code></td><td><code>{noreply, NewState}</code></td></tr>
+  <tr><td><code>Pid ! Msg</code>, sockets, monitors</td><td><code>handle_info(Msg, State)</code></td><td><code>{noreply, NewState}</code> or <code>{stop, Reason, State}</code></td></tr>
+</table>
+<p>Source: <a href="https://www.erlang.org/doc/system/gen_server_concepts.html">gen_server Behaviour</a>.</p>
+
+<h2>Supervisors (lesson 0003)</h2>
+<pre>init([]) -&gt;
+    Flags = #{strategy =&gt; one_for_one, intensity =&gt; 3, period =&gt; 10},
+    Child = #{id =&gt; ada, start =&gt; {inbox_server, start_link, [ada]},
+              restart =&gt; permanent},
+    {ok, {Flags, [Child]}}.</pre>
+<table>
+  <tr><th>Setting</th><th>Values</th><th>Default</th></tr>
+  <tr><td><code>strategy</code></td><td><code>one_for_one</code>, <code>one_for_all</code>, <code>rest_for_one</code>, <code>simple_one_for_one</code></td><td><code>one_for_one</code></td></tr>
+  <tr><td><code>intensity</code>, <code>period</code></td><td>more than this many restarts in this many seconds: give up</td><td>1, 5</td></tr>
+  <tr><td><code>restart</code></td><td><code>permanent</code> always, <code>transient</code> after abnormal exits, <code>temporary</code> never</td><td><code>permanent</code></td></tr>
+  <tr><td><code>shutdown</code></td><td>milliseconds to stop in, or <code>infinity</code>, or <code>brutal_kill</code></td><td>5000 (workers), <code>infinity</code> (supervisors)</td></tr>
+  <tr><td><code>type</code></td><td><code>worker</code>, <code>supervisor</code></td><td><code>worker</code></td></tr>
+</table>
+<p>Look inside: <code>supervisor:which_children(Sup)</code>, <code>supervisor:count_children(Sup)</code>. Add one: <code>supervisor:start_child(Sup, ...)</code>. Sources: <a href="https://www.erlang.org/doc/system/sup_princ.html">Supervisor Behaviour</a>, <a href="https://www.erlang.org/doc/apps/stdlib/supervisor.html"><code>supervisor</code></a>.</p>
+
+<h2>Sockets (lesson 0004)</h2>
+<table>
+  <tr><th>Call or option</th><th>Does</th></tr>
+  <tr><td><code>gen_tcp:listen(Port, Options)</code></td><td>open a listening socket</td></tr>
+  <tr><td><code>gen_tcp:accept(Listen)</code></td><td>wait for the next client</td></tr>
+  <tr><td><code>gen_tcp:controlling_process(Socket, Pid)</code></td><td>give the socket to <code>Pid</code>; only its owner may</td></tr>
+  <tr><td><code>inet:setopts(Socket, [{active, once}])</code></td><td>send me one more message, then pause</td></tr>
+  <tr><td><code>{packet, line}</code></td><td>one message per line; lines longer than the buffer are cut</td></tr>
+  <tr><td><code>{backlog, 1024}</code></td><td>how many clients may wait to be accepted (default 5)</td></tr>
+  <tr><td><code>{tcp, S, Data}</code>, <code>{tcp_closed, S}</code>, <code>{tcp_error, S, Reason}</code></td><td>the messages the owner receives</td></tr>
+</table>
+<p>Sources: <a href="https://www.erlang.org/doc/apps/kernel/gen_tcp.html"><code>gen_tcp</code></a>, <a href="https://www.erlang.org/doc/apps/kernel/inet.html"><code>inet</code></a>.</p>
+
+<h2>Common errors</h2>
+<table>
+  <tr><th>You see</th><th>Means</th></tr>
+  <tr><td><code>no match of right hand side value</code></td><td><code>badmatch</code>: the pattern on the left didn't fit, often an already-bound variable</td></tr>
+  <tr><td><code>no function clause matching</code></td><td><code>function_clause</code>: no clause fits these arguments</td></tr>
+  <tr><td><code>noproc</code></td><td>that process isn't running, or that name isn't registered</td></tr>
+  <tr><td><code>reached_max_restart_intensity</code></td><td>the supervisor gave up; look at the first crash, not the last</td></tr>
+  <tr><td><code>eaddrinuse</code></td><td>another program has that port</td></tr>
+</table>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Atom</dt><dd>A constant that is its own name, such as <code>ok</code>.</dd>
+  <dt>Behaviour</dt><dd>A generic process written by OTP, completed by your callback functions.</dd>
+  <dt>Child specification</dt><dd>A map telling a supervisor how to start, restart and stop one child.</dd>
+  <dt>Clause</dt><dd>One pattern-and-body alternative of a function, <code>case</code> or <code>receive</code>.</dd>
+  <dt>Contention</dt><dd>Many processes waiting for the same thing, such as one busy process or lock.</dd>
+  <dt>Exit signal</dt><dd>What a dying process sends along its links.</dd>
+  <dt>Guard</dt><dd>The <code>when</code> condition on a clause.</dd>
+  <dt>Let it crash</dt><dd>Leave unexpected errors to a supervisor instead of handling every one in the worker.</dd>
+  <dt>Link</dt><dd>A two-way tie: if one process dies abnormally, so does the other, unless it traps exits.</dd>
+  <dt>Mailbox</dt><dd>A process's queue of received messages.</dd>
+  <dt>Monitor</dt><dd>A one-way watch: you get a message when the other process ends.</dd>
+  <dt>OTP</dt><dd>The libraries and design rules that ship with Erlang.</dd>
+  <dt>Owner (of a socket)</dt><dd>The process that receives the socket's messages.</dd>
+  <dt>Pid</dt><dd>Process identifier, such as <code>&lt;0.92.0&gt;</code>. A restarted process gets a new one.</dd>
+  <dt>Process</dt><dd>A lightweight thread of execution with its own memory. Not an operating system process.</dd>
+  <dt>Restart intensity</dt><dd>How many restarts, in how long, a supervisor accepts before giving up.</dd>
+  <dt>Supervision tree</dt><dd>Supervisors watching workers and other supervisors.</dd>
+  <dt>Tail call</dt><dd>A call that is the last thing a function does. It lets a process loop for ever without growing.</dd>
+</dl>
+</main>
+</body>
+</html>

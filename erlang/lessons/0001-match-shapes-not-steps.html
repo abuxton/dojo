@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Match shapes, not steps</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Erlang · Lesson 0001 · about 15 minutes</div>
+  <h1>Match shapes, not steps</h1>
+  <p class="lede">Read and write small Erlang functions that pick apart messages by their shape.</p>
+</header>
+
+<p><strong>Mission link:</strong> a chat server spends its life asking “what kind of message is this, and what's in it?”. In Erlang you answer that with <em>pattern matching</em>, and the processes, supervisors and sockets in later lessons all rely on it. The course grew out of <a href="https://scalewithchintan.com/blog/whatsapp-erlang-architecture-2-billion-users">this article on WhatsApp and Erlang</a>.</p>
+
+<div class="note"><strong>You need Erlang/OTP.</strong> The <a href="https://www.erlang.org/downloads">downloads page</a> lists every option: <code>brew install erlang</code> on macOS, <code>apt install erlang</code> on Ubuntu and Debian. This course was run on OTP 29 (current in December 2026) and OTP 25.</div>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0001_basics/basics.erl"><code>exercises/0001_basics/basics.erl</code></a>, written for the course.</p>
+<pre>describe({text, From, Body}) -&gt;
+    io_lib:format("~s says: ~s", [From, Body]);
+describe({image, From, Bytes}) when Bytes &gt; 1000000 -&gt;
+    io_lib:format("~s sent a big image", [From]);
+describe({image, From, _Bytes}) -&gt;
+    io_lib:format("~s sent an image", [From]);
+describe(_Other) -&gt;
+    "something this version doesn't know".</pre>
+
+<h2>The idea</h2>
+<h3>Four kinds of data to start with</h3>
+<table>
+  <tr><th>Kind</th><th>Looks like</th><th>Is</th></tr>
+  <tr><td>Atom</td><td><code>text</code>, <code>ok</code>, <code>true</code></td><td>“a literal, a constant with a name”<sup class="cite"><a href="https://www.erlang.org/doc/system/data_types.html">[1]</a></sup></td></tr>
+  <tr><td>Tuple</td><td><code>{text, "ada", "hi"}</code></td><td>a fixed number of terms, often tagged with an atom first</td></tr>
+  <tr><td>List</td><td><code>[1, 2, 3]</code>, <code>[Head | Tail]</code></td><td>a variable number of terms</td></tr>
+  <tr><td>Map</td><td><code>#{name =&gt; "ada"}</code></td><td>key-value associations</td></tr>
+</table>
+<p>Text comes in two forms. <code>"hi"</code> is shorthand for a list of character codes.<sup class="cite"><a href="https://www.erlang.org/doc/system/data_types.html">[1]</a></sup> <code>&lt;&lt;"hi"&gt;&gt;</code> is a <em>binary</em>, a block of bytes, and is what sockets will give you in lesson 0004. They aren't equal to each other.</p>
+
+<h3><code>=</code> matches, it doesn't assign</h3>
+<p>“Variables must start with a capital letter”,<sup class="cite"><a href="https://www.erlang.org/doc/system/seq_prog.html">[2]</a></sup> and each one “can only be bound once”.<sup class="cite"><a href="https://www.erlang.org/doc/system/expressions.html">[3]</a></sup> So <code>=</code> asks a question: can the pattern on the left fit the value on the right? “If the matching succeeds, any unbound variables in the pattern become bound.”<sup class="cite"><a href="https://www.erlang.org/doc/system/patterns.html">[4]</a></sup> If it doesn't fit, you get an error, not a silent overwrite.</p>
+
+<h3>Clauses instead of <code>if</code></h3>
+<p><code>describe</code> is one function with four <em>clauses</em>, separated by <code>;</code> and ended by <code>.</code>. They “are scanned sequentially until a clause is found” whose pattern fits and whose guard (the <code>when</code> part), if any, is true.<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_functions.html">[5]</a></sup> If none fits, the call fails with a <code>function_clause</code> error.<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_functions.html">[5]</a></sup> A leading underscore, as in <code>_Bytes</code>, says “I know, I'm not using this one”.</p>
+
+<h3>Recursion instead of loops</h3>
+<p>There's no <code>for</code> or <code>while</code>. You write one clause for the empty list and others for a head and a tail:</p>
+<pre>count_texts([]) -&gt;
+    0;
+count_texts([{text, _From, _Body} | Rest]) -&gt;
+    1 + count_texts(Rest);
+count_texts([_Other | Rest]) -&gt;
+    count_texts(Rest).</pre>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>erlang/</code>, make a scratch copy and start the Erlang shell in it:
+<pre>mkdir -p tmp/0001
+cp exercises/0001_basics/*.erl tmp/0001/
+cd tmp/0001
+erl</pre>
+  Every line you type in the shell ends with a full stop. To leave, type <code>q().</code></li>
+  <li>Compile the module and match some values. <code>c</code> means compile.<sup class="cite"><a href="https://www.erlang.org/doc/system/seq_prog.html">[2]</a></sup>
+<pre>c(basics).
+X = 5.
+X = 6.
+{text, From, Body} = {text, "ada", "hi"}.
+From.</pre>
+  <code>X = 6</code> answers <code>no match of right hand side value 6</code>: <code>X</code> is already 5. <code>From</code> answers <code>"ada"</code>: the match pulled it out of the tuple.</li>
+  <li>Now a whole inbox:
+<pre>Inbox = [{text, "ada", "hi"}, {image, "bob", 2000000},
+         {text, "ada", "lunch?"}, {typing, "bob"}].
+[io:format("~s~n", [basics:describe(M)]) || M &lt;- Inbox].
+basics:count_texts(Inbox).
+basics:texts_from("ada", Inbox).</pre>
+  You should see four descriptions (then <code>[ok,ok,ok,ok]</code>, the results of the four prints), <code>2</code>, and <code>["hi","lunch?"]</code>.</li>
+  <li><strong>Break it on purpose:</strong> predict the error, then run <code>basics:count_texts(oops).</code> An atom is neither an empty list nor a head and a tail, so: <code>no function clause matching basics:count_texts(oops)</code>.</li>
+  <li><strong>Your turn:</strong> in your scratch copy, teach <code>describe</code> about <code>{voice, From, Seconds}</code>. First add the clause <em>last</em>, after <code>describe(_Other)</code>, and compile. The compiler warns that it “cannot match because a previous clause at line 12 always matches”. Move it above <code>_Other</code>, compile again, and try <code>{voice, "ada", 12}</code>. (<code>~p</code> prints a number.)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can read an Erlang function by its clauses, and add a new message type by adding a shape.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="A variable is bound once. After that, = only checks whether the two sides match.">
+    <legend>1. <code>X</code> is already 5. What does <code>X = 6.</code> do?</legend>
+    <label><input type="radio" name="q1" value="a"> Quietly changes X to 6</label>
+    <label><input type="radio" name="q1" value="b"> Creates a second variable X</label>
+    <label><input type="radio" name="q1" value="c"> Fails with a match error</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="The tag and size fit the second clause's pattern, but its guard wants more than 1000000 bytes, so the third runs.">
+    <legend>2. <code>describe({image, "bob", 10})</code> is called. Which clause runs?</legend>
+    <label><input type="radio" name="q2" value="a"> The one with the guard</label>
+    <label><input type="radio" name="q2" value="b"> The image clause without guard</label>
+    <label><input type="radio" name="q2" value="c"> The catch-all clause, named _Other</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Each call passes on the tail, so the list shrinks until the [] clause matches.">
+    <legend>3. What ends the recursion in <code>count_texts</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> The clause for the empty list</label>
+    <label><input type="radio" name="q3" value="b"> A counter that finally reaches zero</label>
+    <label><input type="radio" name="q3" value="c"> The guard on the last clause</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.erlang.org/doc/system/seq_prog.html">Erlang's own tutorial: Sequential Programming</a>. Read as far as “Tuples”, typing the examples in.</p>
+<p>Keep the <a href="../reference/erlang-otp.html">Erlang and OTP cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does Erlang print the list <code>[104, 105]</code> as <code>"hi"</code>?”, or “when should I use a map instead of a tagged tuple?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Erlang Dojo</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0002-one-process-one-mailbox.html">Next: 0002 One process, one mailbox</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

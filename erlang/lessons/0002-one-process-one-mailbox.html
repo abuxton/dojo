@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · One process, one mailbox</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Erlang · Lesson 0002 · about 15 minutes</div>
+  <h1>One process, one mailbox</h1>
+  <p class="lede">Start a process that remembers things, talk to it with messages, and watch what happens when it crashes.</p>
+</header>
+
+<p><strong>Mission link:</strong> the article's main claim is that each user's connection gets its own cheap, isolated process. Here you build one such process by hand and measure what “cheap” means.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-match-shapes-not-steps.html">Lesson 0001</a>.)</p>
+<ol>
+  <li>What does <code>{ok, Messages} = {ok, ["hi"]}</code> do to <code>Messages</code>?</li>
+  <li>In what order are a function's clauses tried?</li>
+  <li>How do you repeat something without a loop?</li>
+</ol>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0002_processes/inbox.erl"><code>exercises/0002_processes/inbox.erl</code></a>: a process that holds one user's messages.</p>
+<pre>loop(User, Messages) -&gt;
+    receive
+        {deliver, From, Body} -&gt;
+            loop(User, [{From, Body} | Messages]);
+        {read, Caller, Ref} -&gt;
+            Caller ! {Ref, lists:reverse(Messages)},
+            loop(User, []);
+        crash -&gt;
+            error({crashed_on_request, User})
+    end.</pre>
+
+<h2>The idea</h2>
+<h3>Spawn, send, receive</h3>
+<ul>
+  <li><code>spawn(Module, Function, Args)</code> “creates a new process and returns the pid”,<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_processes.html">[1]</a></sup> its process identifier.</li>
+  <li><code>Pid ! Message</code> puts a message in that process's queue and carries on at once. It “never fails, even if the pid identifies a non-existing process”.<sup class="cite"><a href="https://www.erlang.org/doc/system/expressions.html">[2]</a></sup></li>
+  <li><code>receive</code> takes the first message in the queue that fits one of its patterns.<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_processes.html">[1]</a></sup> Messages that fit nothing stay in the queue.<sup class="cite"><a href="https://www.erlang.org/doc/system/expressions.html">[2]</a></sup></li>
+</ul>
+<p>Processes share no data.<sup class="cite"><a href="https://www.erlang.org/doc/system/conc_prog.html">[3]</a></sup> The only way to read Ada's inbox is to ask her process.</p>
+
+<h3>State is an argument</h3>
+<p><code>loop</code> handles one message, then calls itself with the <em>new</em> state. Because that call is the last thing it does, it's <em>tail-recursive</em>.<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_functions.html">[4]</a></sup> It has to be: otherwise “the stack grows until the process terminates”.<sup class="cite"><a href="https://www.erlang.org/doc/system/eff_guide_processes.html">[5]</a></sup></p>
+
+<h3>Asking a question</h3>
+<p><code>!</code> gives no answer, so <code>read</code> sends its own pid and a unique reference, then waits for a reply carrying that same reference:</p>
+<pre>read(Pid) -&gt;
+    Ref = make_ref(),
+    Pid ! {read, self(), Ref},
+    receive
+        {Ref, Messages} -&gt; {ok, Messages}
+    after 1000 -&gt;
+        {error, timeout}
+    end.</pre>
+<p>The <code>after</code> part is a timeout in milliseconds.<sup class="cite"><a href="https://www.erlang.org/doc/system/expressions.html">[2]</a></sup> Without it, asking a dead process would wait for ever.</p>
+
+<h3>When a process dies</h3>
+<p>An error stops only the process it happens in,<sup class="cite"><a href="https://www.erlang.org/doc/system/errors.html">[6]</a></sup> unless others asked to know:</p>
+<table>
+  <tr><th></th><th>Monitor</th><th>Link</th></tr>
+  <tr><td>Direction</td><td>one way<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_processes.html">[1]</a></sup></td><td>both ways<sup class="cite"><a href="https://www.erlang.org/doc/system/ref_man_processes.html">[1]</a></sup></td></tr>
+  <tr><td>On a crash</td><td>you get a <code>'DOWN'</code> message</td><td>you get an exit signal, and die too</td></tr>
+  <tr><td>Use it to</td><td>find out</td><td>live and die together</td></tr>
+</table>
+<p>A process that <em>traps exits</em> gets a normal message from a link instead of dying.<sup class="cite"><a href="https://www.erlang.org/doc/system/robustness.html">[7]</a></sup> That's how a supervisor survives its children, which is the next lesson.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>erlang/</code>:
+<pre>mkdir -p tmp/0002
+cp exercises/0002_processes/*.erl tmp/0002/
+cd tmp/0002
+erl</pre></li>
+  <li>Start an inbox, fill it, read it twice:
+<pre>c(inbox).
+Ada = inbox:start("ada").
+inbox:deliver(Ada, "bob", "hi").
+inbox:deliver(Ada, "cat", "lunch?").
+inbox:read(Ada).
+inbox:read(Ada).</pre>
+  First <code>{ok,[{"bob","hi"},{"cat","lunch?"}]}</code>, then <code>{ok,[]}</code>: reading empties it.</li>
+  <li><strong>Break it on purpose.</strong> Watch Ada's process, crash it, then look at what arrived. Run these one line at a time:
+<pre>monitor(process, Ada).
+Ada ! crash.
+flush().
+inbox:deliver(Ada, "bob", "anyone?").
+inbox:read(Ada).</pre>
+  <code>flush()</code> prints the shell's own mailbox: a <code>'DOWN'</code> message with the reason <code>crashed_on_request</code>. Delivering to the dead inbox still says <code>ok</code>. Reading says <code>{error,timeout}</code>. The message is lost, and nobody was told.</li>
+  <li>Now link instead. The shell is a process too:
+<pre>self().
+Bob = inbox:start("bob").
+link(Bob).
+Bob ! crash.
+self().</pre>
+  The two pids differ. Bob's crash killed your shell process, and the shell started a new one.</li>
+  <li>Measure “cheap”: <code>inbox:spawn_many(100000).</code> In our run each inbox took about 2,700 bytes. The docs give 327 words for a new process,<sup class="cite"><a href="https://www.erlang.org/doc/system/eff_guide_processes.html">[5]</a></sup> which is 2,616 bytes on a 64-bit machine. By default one Erlang system allows 1,048,576 processes at once, and you can raise that.<sup class="cite"><a href="https://www.erlang.org/doc/system/system_limits.html">[8]</a></sup></li>
+  <li><strong>Your turn:</strong> in your scratch copy, add <code>inbox:count(Pid)</code>, which returns <code>{ok, N}</code> <em>without</em> emptying the inbox. You need a new clause in <code>loop</code>, a function shaped like <code>read</code>, and a new entry in <code>-export</code>. Call it twice: the answer must be the same.</li>
+</ol>
+
+<div class="note"><strong>Is this WhatsApp?</strong> In 2012 its engineers reported over 2 million TCP connections on one server.<sup class="cite"><a href="https://blog.whatsapp.com/1-million-is-so-2011">[9]</a></sup> A 2014 write-up says they “Originally had two Erlang processes per connection. Cut that to one.”<sup class="cite"><a href="https://highscalability.com/the-whatsapp-architecture-facebook-bought-for-19-billion/">[10]</a></sup></div>
+
+<div class="win"><strong>Your win:</strong> you can write a process that holds state, ask it questions safely, and say who finds out when it dies.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="Sending to a pid never fails. If you need to know, use a monitor, or wait for a reply with a timeout.">
+    <legend>1. You send a message to a process that has died. What happens?</legend>
+    <label><input type="radio" name="q1" value="a"> Nothing visible: the message disappears</label>
+    <label><input type="radio" name="q1" value="b"> The sender crashes with noproc</label>
+    <label><input type="radio" name="q1" value="c"> The message waits for restart</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="There is no shared or global variable. The state is whatever loop was last called with.">
+    <legend>2. Where does the inbox process keep its messages between deliveries?</legend>
+    <label><input type="radio" name="q2" value="a"> In a shared global variable</label>
+    <label><input type="radio" name="q2" value="b"> In the module's compiled file</label>
+    <label><input type="radio" name="q2" value="c"> In the loop function's argument</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="A monitor is one-way and only sends you a 'DOWN' message. A link would take you down as well.">
+    <legend>3. You want to know when Ada's process dies, without dying too. Use:</legend>
+    <label><input type="radio" name="q3" value="a"> a link to it</label>
+    <label><input type="radio" name="q3" value="b"> a monitor on it</label>
+    <label><input type="radio" name="q3" value="c"> a receive without timeout</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.erlang.org/doc/system/conc_prog.html">Erlang's own tutorial: Concurrent Programming</a>. Read “Processes” and “Message Passing”, up to the messenger example, which is a small chat system.</p>
+<p>Keep the <a href="../reference/erlang-otp.html">Erlang and OTP cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what happens to messages that never match any <code>receive</code> pattern?”, or “why does <code>read</code> need a reference as well as a pid?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-match-shapes-not-steps.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-let-a-supervisor-restart-it.html">Next: 0003 Let a supervisor restart it</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
