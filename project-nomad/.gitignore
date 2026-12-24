@@ -1,0 +1,2 @@
+# Your real settings and passwords. Copy .env.example to .env; never commit .env.
+.env

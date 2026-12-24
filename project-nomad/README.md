@@ -2,6 +2,8 @@
 
 [Project N.O.M.A.D.](https://github.com/Crosstalk-Solutions/project-nomad) (Node for Offline Media, Archives, and Data) is a self-contained, offline-first knowledge and education server.  This directory provides a Docker Compose setup so you can run it locally for learning and exploration **without touching your host system**.
 
+> **Dojo course.** This folder is also a three-lesson course, made with the `teach` skill: read the Compose file, set up `.env`, then run, inspect and tear down the stack. Why it exists: [MISSION.md](MISSION.md) (a draft to confirm). All the Dojo's courses are on the board: [`../index.html`](../index.html). Problems found in these files are listed in [NOTES.md](NOTES.md#known-issues-in-the-code), not fixed.
+
 ## What's included
 
 | Service | Image | Purpose | Port |
@@ -88,6 +90,29 @@ docker compose pull && docker compose up -d
 | `Access denied` in MySQL logs | Password mismatch | Make sure `DB_PASSWORD` and `MYSQL_PASSWORD` are identical in `.env` |
 | Port 8080 already in use | Another service on the host | Change the host port: `"8081:8080"` in `docker-compose.yml` |
 | Disk-collector fails | Docker-in-Docker limitation | Remove the `disk-collector` service – it's cosmetic only |
+
+## Lessons
+
+| Lesson | Topic | Files it covers | Safe first command (from `project-nomad/`) |
+|---|---|---|---|
+| [0001](lessons/0001-read-the-compose-file.html) | Read the Compose file: services, images, ports, named volumes, the default network | [`docker-compose.yml`](docker-compose.yml) | `docker compose --env-file .env.example config --services` |
+| [0002](lessons/0002-env-files-and-secrets.html) | `.env` files and secrets: interpolation, precedence, matching passwords | [`.env.example`](.env.example), [`docker-compose.yml`](docker-compose.yml) | `docker compose config --quiet` |
+| [0003](lessons/0003-run-inspect-tear-down.html) | Run, inspect, tear down: healthchecks, `ps`, `logs`, `down` vs `down -v`, the socket and `:latest` | [`README.md`](README.md), [`docker-compose.yml`](docker-compose.yml) | `docker compose up -d` |
+
+Lessons 0001 and 0002 never start a container. Lesson 0003 needs a running Docker Engine and pulls images. Open the first one with `open lessons/0001-read-the-compose-file.html`.
+
+## The workspace
+
+| Path | What |
+|---|---|
+| [`MISSION.md`](MISSION.md) | Why this course exists, and what success looks like (draft) |
+| [`RESOURCES.md`](RESOURCES.md) | Trusted sources the lessons cite, and communities |
+| [`NOTES.md`](NOTES.md) | Teaching notes, what was and wasn't run, known issues in the code |
+| [`reference/`](reference/) | Printable cheat sheet and glossary: [Docker Compose](reference/compose-cheatsheet.html) |
+| [`learning-records/`](learning-records/) | What's been learned, which steers the next lesson |
+| [`.gitignore`](.gitignore) | Keeps your real `.env` out of Git |
+| [`../common/teach/assets/`](../common/teach/assets/) | The stylesheet and quiz component shared by every course |
+| [`../index.html`](../index.html) | The board: every course in the Dojo |
 
 ## References
 

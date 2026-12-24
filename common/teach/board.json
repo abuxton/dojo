@@ -1,0 +1,12 @@
+{
+  "title": "The Dojo board",
+  "lede": "Every course in this repository, and every lesson in each. Each course wraps code written while learning, so the lessons teach from real work.",
+  "groups": ["Languages", "Puzzles", "Hardware", "Infrastructure", "AI"],
+  "tracks": [
+    {
+      "title": "Hardware: Pico and Flipper Zero",
+      "file": "hardware-lessons.html",
+      "summary": "the two hardware courses, taking turns in a suggested order"
+    }
+  ]
+}

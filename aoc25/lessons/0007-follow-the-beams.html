@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0007 · Follow the beams: VecDeque, counting paths, and lib.rs</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0007 · Day 7 · about 15 minutes</div>
+  <h1>Follow the beams: <code>VecDeque</code>, counting paths, and <code>lib.rs</code></h1>
+  <p class="lede">Walk a grid with a queue and a “seen” set, count paths without following each one, and call your own library from <code>main.rs</code> the way Cargo expects.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 7 is where the solutions moved out of <code>main.rs</code> into a library (“update solution part 2, and refactor to library”). Splitting code well is how you keep a growing project readable, and the first try here has a small wrinkle that the compiler warns about. The puzzle is <a href="https://adventofcode.com/2025/day/7">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: why is <code>row[col]</code> on a <code>Vec&lt;u8&gt;</code> quicker than <code>line.chars().nth(col)</code>? Where does <code>eprintln!</code> write? And from <a href="0002-count-each-id-once.html">lesson 0002</a>: what does <code>HashSet::insert</code> return for a value already in the set? Check against <a href="0006-read-the-columns.html">lesson 0006</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day7/src/lib.rs"><code>day7/src/lib.rs</code></a> and <a href="../day7/src/main.rs"><code>day7/src/main.rs</code></a>. Part 1's queue loop:</p>
+<pre>while let Some((mut r, c)) = q.pop_front() {
+    while r &lt; rows {
+        if grid[r][c] == b'^' {
+            if split_seen.insert((r, c)) {
+                splits += 1;</pre>
+<p>And the top of <code>main.rs</code>:</p>
+<pre style="white-space: pre-wrap">// Pull in the library as a local module so names resolve in the bin target.
+mod lib;
+use crate::lib::{solve_part1, solve_part2};</pre>
+
+<h2>The Rust ideas</h2>
+<ul>
+  <li><strong><code>VecDeque</code></strong> is “a double-ended queue implemented with a growable ring buffer”. Used as a queue, you “<code>push_back</code> to add to the queue, and <code>pop_front</code> to remove from the queue”.<sup class="cite"><a href="https://doc.rust-lang.org/std/collections/struct.VecDeque.html">[1]</a></sup> <code>pop_front</code> returns <code>None</code> when it's empty,<sup class="cite"><a href="https://doc.rust-lang.org/std/collections/struct.VecDeque.html">[1]</a></sup> so <code>while let Some(…) = q.pop_front()</code> runs until the work runs out.</li>
+  <li><strong><code>if seen.insert(x)</code></strong> does “have I been here?” and “I have now” in one call, because <code>insert</code> returns whether the value is new.<sup class="cite"><a href="https://doc.rust-lang.org/std/collections/struct.HashSet.html">[2]</a></sup> Tuples such as <code>(r, c)</code> can go straight into a set.</li>
+  <li><strong>Finding <code>S</code>:</strong> <code>find_map</code> “returns the first non-none result”, and <code>position</code> “searches for an element in an iterator, returning its index”.<sup class="cite"><a href="https://doc.rust-lang.org/std/iter/trait.Iterator.html">[3]</a></sup> Together they give the row and column of the start in one expression.</li>
+  <li><strong><code>lib.rs</code> and <code>main.rs</code> are two crates.</strong> Cargo treats <code>src/lib.rs</code> as the library and <code>src/main.rs</code> as a binary, and “binaries can use the public API of the package's library”, by the package's name.<sup class="cite"><a href="https://doc.rust-lang.org/cargo/reference/cargo-targets.html">[4]</a></sup> Writing <code>mod lib;</code> instead pulls a second copy of <code>lib.rs</code> into the binary. The compiler's <code>special_module_name</code> lint warns that this “will lead to miscompilation of the crate unless configured explicitly”, and says to use <code>your_crate_name::</code> as the path.<sup class="cite"><a href="https://doc.rust-lang.org/rustc/lints/listing/warn-by-default.html#special-module-name">[5]</a></sup> Days 8 and 9 do it that way: <code>use day8::{…}</code>.</li>
+</ul>
+
+<h2>The algorithm idea: count the ways, not the walks</h2>
+<p>Part 1 is a <em>breadth-first search</em>: a queue of beams still moving, and a set of places already visited, so no beam is followed twice.</p>
+<p>Part 2 asks how many different paths there are. Following each path separately would take far too long, as every splitter doubles them. Instead, <code>counts[r][c]</code> holds <em>how many ways</em> reach a cell. A cell passes its count down (or to both sides at a splitter), and where two paths meet, their counts add. That's the same trick as Pascal's triangle. The total can be enormous, so it's a <code>u128</code>.</p>
+<p>One subtle line: after a cell passes its count on, it sets <code>counts[r][c] = 0</code>. If more ways arrive later, the cell is queued again and passes on only the new ones. Nothing is counted twice.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it:
+<pre>cd aoc25/day7
+cargo test
+cargo run</pre>
+  Look at the output of <code>cargo test</code>: <code>warning: found module declaration for lib.rs</code>, and the two tests run <em>twice</em>, once under <code>src/lib.rs</code> and once under <code>src/main.rs</code>. That's the second copy.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day7 ../tmp/day7-scratch &amp;&amp; cd ../tmp/day7-scratch</code>. In <code>solve_part1</code>, make the splitter check always count: change <code>if split_seen.insert((r, c)) {</code> to <code>if { split_seen.insert((r, c)); true } {</code>. Predict, then <code>cargo test</code>. Part 1 fails, over by one: two beams reach the same splitter and it's counted twice. Compare the commit “initial with error over count by 1”.</li>
+  <li><strong>Your turn:</strong> undo that, then fix the wrinkle in the scratch copy. In <code>src/main.rs</code>, delete the comment and <code>mod lib;</code>, and change the <code>use</code> line to <code>use day7::{solve_part1, solve_part2};</code>. Run <code>cargo test</code> again: no warning, and the tests run once, under <code>src/lib.rs</code> only.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can write a queue-and-seen-set search, count paths by adding up ways, and wire <code>main.rs</code> to <code>lib.rs</code> properly.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Cargo builds lib.rs as the library; main.rs uses it by the package name, as in use day7::solve_part1.">
+    <legend>1. How should <code>src/main.rs</code> call functions in <code>src/lib.rs</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> Declare <code>mod lib;</code> then use it</label>
+    <label><input type="radio" name="q1" value="b"> Use the package name as path</label>
+    <label><input type="radio" name="q1" value="c"> Copy the functions into the binary</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="pop_front returns None on an empty queue, which ends the while let loop.">
+    <legend>2. What ends <code>while let Some(x) = q.pop_front()</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> The queue becoming empty</label>
+    <label><input type="radio" name="q2" value="b"> A <code>break</code> being required</label>
+    <label><input type="radio" name="q2" value="c"> The seen set filling</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Where paths meet, their counts add, so the work grows with the grid, not with the number of paths.">
+    <legend>3. Why is part 2 fast even though the number of paths is huge?</legend>
+    <label><input type="radio" name="q3" value="a"> It stops after the first thousand paths</label>
+    <label><input type="radio" name="q3" value="b"> It follows each path on a thread</label>
+    <label><input type="radio" name="q3" value="c"> It adds counts where the paths meet</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/cargo/reference/cargo-targets.html">The Cargo Book: Cargo targets</a>. Read “Library” and “Binaries”: two short sections that explain the whole <code>lib.rs</code>/<code>main.rs</code> split.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does a breadth-first search use a queue and not a stack?”, or “show me part 2 as a simple row-by-row loop, without the queue”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0006-read-the-columns.html">Previous: 0006</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0008-join-the-circuits.html">Next: 0008 Join the circuits</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

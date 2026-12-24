@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0008 · Join the circuits: a struct with methods, and union-find</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Advent of Code 2025 in Rust · Lesson 0008 · Day 8 · about 15 minutes</div>
+  <h1>Join the circuits: a struct with methods, and union-find</h1>
+  <p class="lede">Build a small data structure as a <code>struct</code> with an <code>impl</code> block, use it to join points closest-first, and split the crate into modules.</p>
+</header>
+
+<p><strong>Mission link:</strong> day 8's history is the mission in miniature: “erroneus answer”, then “tests pass but wrong answer”, then “fix with variables”. The example used a different number of pairs from the real puzzle, and the fix was to make that number a setting. After that came “refactor rust lib to module”. The puzzle is <a href="https://adventofcode.com/2025/day/8">on the Advent of Code site</a>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first: what does <code>VecDeque::pop_front</code> return on an empty queue? Why does day 7's <code>mod lib;</code> earn a warning, and what should <code>main.rs</code> write instead? In day 7 part 2, what does a cell pass on to the next? Check against <a href="0007-follow-the-beams.html">lesson 0007</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../day8/src/shared.rs"><code>day8/src/shared.rs</code></a>, <a href="../day8/src/part1.rs"><code>part1.rs</code></a>, <a href="../day8/src/part2.rs"><code>part2.rs</code></a>, <a href="../day8/src/lib.rs"><code>lib.rs</code></a> and <a href="../day8/src/main.rs"><code>main.rs</code></a>. The heart of it:</p>
+<pre>impl Dsu {
+    pub fn new(n: usize) -&gt; Self {
+        Self {
+            p: (0..n).collect(),
+            sz: vec![1; n],
+        }
+    }
+    pub fn find(&amp;mut self, x: usize) -&gt; usize {
+        if self.p[x] != x {
+            self.p[x] = self.find(self.p[x]);
+        }
+        self.p[x]
+    }</pre>
+<p>And the whole of <code>lib.rs</code>:</p>
+<pre>mod part1;
+mod part2;
+mod shared;
+
+pub use part1::{solve_part1, solve_part1_with_limit};
+pub use part2::solve_part2;</pre>
+
+<h2>The Rust idea: data with its own methods</h2>
+<ul>
+  <li><strong><code>impl Dsu</code></strong> attaches functions to the type: “Everything within this <code>impl</code> block will be associated with the <code>Rectangle</code> type”, as the Book's example puts it.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">[1]</a></sup> <code>new</code> takes no <code>self</code>; it's an associated function used as a constructor, and “<code>new</code> isn't a special name”.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">[1]</a></sup> <code>Self</code> means <code>Dsu</code>.</li>
+  <li><strong><code>&amp;mut self</code></strong> is for methods that change the value they're called on.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">[1]</a></sup> Even <code>find</code> needs it, because it rewrites <code>self.p</code> as it goes (see below).</li>
+  <li><strong>Private fields:</strong> <code>p</code> and <code>sz</code> have no <code>pub</code>, so code in <code>part1.rs</code> can only go through <code>find</code> and <code>union</code>. The structure can't be put in a broken state from outside.</li>
+  <li><strong>Modules in files:</strong> <code>mod part1;</code> tells Rust to look in <code>part1.rs</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html">[2]</a></sup> You load each file “<em>once</em> in your module tree”, as “<code>mod</code> is <em>not</em> an ‘include’ operation”;<sup class="cite"><a href="https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html">[2]</a></sup> the other files reach it by path, <code>use crate::shared::{Dsu, dist2, parse};</code>. <code>pub use</code> then <em>re-exports</em> the solvers, so <code>main.rs</code> writes <code>day8::solve_part2</code> without knowing about <code>part2</code>.<sup class="cite"><a href="https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html">[3]</a></sup></li>
+  <li><strong>Sorting biggest first:</strong> <code>sizes.sort_by_key(|s| Reverse(*s))</code>. <code>Reverse</code> is “a helper struct for reverse ordering”.<sup class="cite"><a href="https://doc.rust-lang.org/std/cmp/struct.Reverse.html">[4]</a></sup></li>
+</ul>
+
+<h2>The algorithm idea: union-find, closest first</h2>
+<p>A <em>disjoint-set</em> (union-find) structure keeps a collection of non-overlapping groups.<sup class="cite"><a href="https://en.wikipedia.org/wiki/Disjoint-set_data_structure">[5]</a></sup> Each item points at a parent; following parents to the top (<code>find</code>) names the group. <code>union</code> joins two groups by pointing one top at the other.</p>
+<ul>
+  <li><strong>Path compression:</strong> the line <code>self.p[x] = self.find(self.p[x]);</code> makes every item on the way point straight at the top, so later finds are quick.</li>
+  <li><strong>Union by size:</strong> the smaller group goes under the larger (<code>std::mem::swap</code> puts the bigger one first). Together the two tricks give “near-constant amortized time” per operation.<sup class="cite"><a href="https://en.wikipedia.org/wiki/Disjoint-set_data_structure">[5]</a></sup></li>
+  <li><strong>Closest first</strong> is <em>Kruskal's algorithm</em>: sort every pair by distance and join them in that order, skipping pairs already in one group.<sup class="cite"><a href="https://en.wikipedia.org/wiki/Kruskal%27s_algorithm">[6]</a></sup> Part 2 stops when everything is one group.</li>
+  <li><strong>No square roots:</strong> <code>dist2</code> compares <em>squared</em> distances, which sort in the same order. <code>abs_diff</code> returns an unsigned difference “without overflow or panics”.<sup class="cite"><a href="https://doc.rust-lang.org/std/primitive.i64.html#method.abs_diff">[7]</a></sup></li>
+</ul>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run it, then with the example's pair count:
+<pre>cd aoc25/day8
+cargo test
+cargo run
+cargo run -- pair_limit=10</pre>
+  Two tests pass. The first run uses the real puzzle's default of 1000 pairs; the second uses 10, which the example needs. With the example file as input, only the second gives the example's part 1 answer. That gap is the “tests pass but wrong answer” commit.</li>
+  <li><strong>Break it on purpose:</strong> from <code>aoc25/</code>, <code>cp -r day8 ../tmp/day8-scratch &amp;&amp; cd ../tmp/day8-scratch</code>. In <code>shared.rs</code>, replace <code>self.p[x] = self.find(self.p[x]);</code> with <code>return self.find(self.p[x]);</code>, which turns path compression off. Predict: do the tests fail? Run <code>cargo test</code>. They pass. Path compression is about <em>speed</em>, not correctness: worth knowing when you judge someone else's “optimisation”.</li>
+  <li><strong>Your turn:</strong> without looking, write down which file you'd open to change how distances are worked out, and which line in <code>lib.rs</code> you'd change to make <code>dist2</code> usable from <code>main.rs</code>. Then check. (<code>shared.rs</code>; and you'd add <code>pub use shared::dist2;</code>, since <code>mod shared;</code> is private.)</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can write a <code>struct</code> with an <code>impl</code> block, explain union-find in two sentences, and split a crate into modules with a tidy public face.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="find rewrites parent pointers as it goes (path compression), so it changes self.">
+    <legend>1. Why does <code>find</code> take <code>&amp;mut self</code> when it only looks something up?</legend>
+    <label><input type="radio" name="q1" value="a"> All methods in an <code>impl</code> need it</label>
+    <label><input type="radio" name="q1" value="b"> It is required before it calls <code>union</code></label>
+    <label><input type="radio" name="q1" value="c"> It rewrites parent pointers as it goes</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="pub use re-exports, so callers use day8::solve_part2 and never see the part2 module.">
+    <legend>2. What does <code>pub use part2::solve_part2;</code> in <code>lib.rs</code> do?</legend>
+    <label><input type="radio" name="q2" value="a"> Lets callers just write <code>day8::solve_part2</code> instead</label>
+    <label><input type="radio" name="q2" value="b"> Loads <code>part2.rs</code> into the crate again</label>
+    <label><input type="radio" name="q2" value="c"> Makes every item in <code>part2</code> public</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Squaring keeps the order for non-negative distances, so sorting is the same and no floats are needed.">
+    <legend>3. Why is sorting by squared distance good enough?</legend>
+    <label><input type="radio" name="q3" value="a"> Square roots are not in Rust's library</label>
+    <label><input type="radio" name="q3" value="b"> Squaring keeps the order of the distances</label>
+    <label><input type="radio" name="q3" value="c"> The puzzle asks for the squared distances</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Path compression only makes later finds faster; the groups are the same without it.">
+    <legend>4. Remove path compression. What changes?</legend>
+    <label><input type="radio" name="q4" value="a"> The groups come out wrong</label>
+    <label><input type="radio" name="q4" value="b"> Only the speed gets worse</label>
+    <label><input type="radio" name="q4" value="c"> The code no longer compiles</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">The Rust Book, 5.3: Method syntax</a>, then <a href="https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html">7.5: Separating modules into different files</a>. Both are short.</p>
+<p>Keep the <a href="../reference/rust-aoc-cheatsheet.html">Rust for puzzles cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “rewrite <code>find</code> as a loop, and tell me which version is clearer”, or “why is <code>sz</code> a <code>Vec&lt;u128&gt;</code>, and does it need to be?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0007-follow-the-beams.html">Previous: 0007</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0009-inside-the-polygon.html">Next: 0009 Inside the polygon</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

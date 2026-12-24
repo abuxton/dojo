@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 · Reading a web page</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0006 · about 15 minutes</div>
+  <h1>Reading a web page, and an error from the future</h1>
+  <p class="lede">Load a library with <code>require</code>, open a URL with <code>URI.open</code>, and trace a Ruby 3 error back to the release notes that explain it.</p>
+</header>
+
+<p><strong>Mission link:</strong> ex12 is the first script that uses a library, and the first one in this folder that no longer runs. Reading an error, then finding <em>why</em> in the official docs, is the skill you'll use most once the exercises run out.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>What's in <code>ARGV</code>, and what type is each item? Why does ex14 use <code>STDIN.gets</code> instead of <code>gets</code>? What does <code>#{nil}</code> print? (<a href="0005-input-from-outside.html">Lesson 0005</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex12.rb"><code>ex12.rb</code></a>.</p>
+<pre>require 'open-uri'
+
+open("https://www.ruby-lang.org/en") do |f|
+  f.each_line {|line| p line}
+  ...
+  puts f.content_type     # "text/html"
+  puts f.charset          # "iso-8859-1"
+  ...
+end</pre>
+<p>(“…” marks lines left out here; see the file for all of them.)</p>
+
+<h2>The idea</h2>
+<p><strong><code>require</code></strong> loads a library, here <code>open-uri</code>, which comes with Ruby. It lets you “open an http, https or ftp URL as though it were a file”, and the object you get back has getters for its metadata: <code>base_uri</code>, <code>content_type</code>, <code>charset</code>, <code>content_encoding</code> and <code>last_modified</code>.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/OpenURI.html">[1]</a></sup></p>
+<p><strong><code>do |f| … end</code></strong> is a block: the opened page is handed to it as <code>f</code>. <code>p line</code> runs <code>$stdout.write(obj.inspect, "\n")</code>, so each line prints with its quotes and escapes showing, <code>\n</code> included. The docs say <code>p</code> “is designed for debugging purposes”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/Kernel.html#method-i-p">[3]</a></sup></p>
+<p><strong>Why it breaks.</strong> On older Rubies, requiring <code>open-uri</code> changed plain <code>open</code> so it accepted URLs. Ruby 3.0's release notes say: “Requiring 'open-uri' no longer redefines <code>Kernel#open</code>. Call <code>URI.open</code> directly”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/NEWS/NEWS-3_0_0_md.html">[2]</a></sup> So on Ruby 3.3, <code>open</code> is the ordinary file-opener, and it looks for a <em>file</em> called <code>https://www.ruby-lang.org/en</code>.</p>
+<div class="warn"><strong>ex12 doesn't run on Ruby 3.</strong> You'll see <code>No such file or directory @ rb_sysopen - https://www.ruby-lang.org/en (Errno::ENOENT)</code>. The fix is one word, <code>URI.open(...)</code>, but the original stays as it is: try the fix in a copy. The comments after each <code>puts</code> show the example values from the OpenURI docs, not what this site returns.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ruby/</code>, run the original and read the error from the bottom up: which method, which line, which exception?
+<pre>ruby ex12.rb</pre></li>
+  <li>Make a fixed copy and run it (it needs a network connection):
+<pre>sed 's/^open(/URI.open(/' ex12.rb &gt; ../tmp/ruby/ex12.rb
+ruby ../tmp/ruby/ex12.rb | tail -5</pre>
+  The last lines are the page's closing tag, its URI, <code>text/html</code>, <code>utf-8</code> and a date. There are five <code>puts</code> calls but only four values: <code>content_encoding</code> returned an empty array.</li>
+  <li><strong>Break it on purpose:</strong> predict what <code>puts []</code> prints, then check with <code>ruby -e 'puts []; puts "end"'</code>. <code>puts</code> writes each element of an array, and an empty array has none, so nothing appears: not even a blank line.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/IO.html#method-i-puts">[4]</a></sup></li>
+  <li><strong>Your turn:</strong> in your copy, replace <code>f.each_line {|line| p line}</code> with a line that prints only the number of lines (try <code>f.readlines.size</code>), so the metadata isn't buried.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can fetch a web page from Ruby, and when old code breaks on a new Ruby you know to check the release notes.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Since Ruby 3.0, open-uri leaves Kernel#open alone, so it treats the URL as a file name.">
+    <legend>1. Why does ex12 fail on Ruby 3.3?</legend>
+    <label><input type="radio" name="q1" value="a"> The website no longer answers requests</label>
+    <label><input type="radio" name="q1" value="b"> Plain open no longer accepts URLs</label>
+    <label><input type="radio" name="q1" value="c"> The open-uri library was removed entirely</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="p shows the inspected value, quotes and escapes included; puts shows the text.">
+    <legend>2. Why does ex12 use <code>p line</code> rather than <code>puts line</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> p shows quotes and escapes</label>
+    <label><input type="radio" name="q2" value="b"> p skips every blank line</label>
+    <label><input type="radio" name="q2" value="c"> p prints lines in reverse</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Release notes record changes in behaviour between versions, such as this one.">
+    <legend>3. Old code breaks after a Ruby upgrade. Where do you look first?</legend>
+    <label><input type="radio" name="q3" value="a"> The book that taught it</label>
+    <label><input type="radio" name="q3" value="b"> A search engine's first answer</label>
+    <label><input type="radio" name="q3" value="c"> The release notes for Ruby</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/OpenURI.html">Ruby 3.3 docs: OpenURI</a>. It's short. Then skim the “Compatibility issues” section of the <a href="https://docs.ruby-lang.org/en/3.3/NEWS/NEWS-3_0_0_md.html">Ruby 3.0.0 NEWS</a> for other changes that might bite old code.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “what's the difference between a block with <code>do … end</code> and one with braces?”, or “how would I write ex14 again, from scratch, using everything in these six lessons?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0005-input-from-outside.html">Previous: 0005 Input from outside</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

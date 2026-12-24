@@ -1,0 +1,16 @@
+---
+# Lesson 0002: a first playbook, run against your own machine.
+# Run from ansible/:  ansible-playbook -i localhost, -c local exercises/0002_local.yml --check --diff
+- name: Look at this machine, then describe one change
+  hosts: localhost
+  gather_facts: true
+  tasks:
+    - name: Say what Ansible found
+      ansible.builtin.debug:
+        msg: "{{ ansible_facts['system'] }} {{ ansible_facts['distribution_version'] }}, Python {{ ansible_facts['python_version'] }}"
+
+    - name: Make a scratch folder in the repo's tmp/ (check mode only predicts it)
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../tmp/ansible-0002"
+        state: directory
+        mode: "0755"

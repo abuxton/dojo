@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · A server that writes, wired into a host</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">AI · Lesson 0003 · about 15 minutes</div>
+  <h1>A server that writes, wired into a host</h1>
+  <p class="lede">Run a tool that changes files without risking your real notes, and read a <code>claude_desktop_config.json</code> entry well enough to fix it.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is the payoff: an assistant adding a note to your Obsidian vault. It is also the first tool here with a side effect, started by a host you don't control, in a folder you didn't choose. Both of those show up in the code.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer these in your head first: what does the stdio transport use to carry messages, and so where must logs go? Where do a tool's description and input schema come from? Why does <code>python server.py</code> exit straight away? Check against <a href="0002-tools-and-resources.html">lesson 0002</a> if you're unsure.</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../obsidian_agent.py"><code>obsidian_agent.py</code></a> and <a href="../claude_desktop_config_OAI.json"><code>claude_desktop_config_OAI.json</code></a>. The vault path is a personal one, so it is shown here as a placeholder.</p>
+<pre>mcp = FastMCP("OAI")
+
+OBSIDIAN_FILE = "oai.md"
+OBSIDIAN_PATH = "/Users/&lt;you&gt;/…/MCP-OAI"  # path elided
+
+def ensure_file():
+    …
+    if not os.path.exists(OBSIDIAN_PATH+"/"+OBSIDIAN_FILE):
+        with open(OBSIDIAN_FILE, "w") as f:
+            f.write("# OAI\n")
+
+@mcp.tool()
+def add_note(message: str) -> str:
+    …
+    ensure_file()
+    with open(OBSIDIAN_PATH+"/"+OBSIDIAN_FILE, "a") as f:
+        f.write(f"- {message}\n")
+    return f"Added note: {message}"</pre>
+
+<h2>One path checked, another written</h2>
+<p>Read <code>ensure_file()</code> slowly. It <em>checks</em> <code>OBSIDIAN_PATH + "/" + OBSIDIAN_FILE</code>, but <em>creates</em> plain <code>OBSIDIAN_FILE</code>, a relative path, so the heading goes into <code>oai.md</code> in whatever the current working directory is. Then <code>add_note</code> appends to the vault path, where <code>"a"</code> mode creates the file if it's missing, heading-less.</p>
+<p>Which working directory? Not yours. For a server started from a host's config, “the working directory … may be undefined (like <code>/</code> on macOS)”, so “always use absolute paths”.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/tools/debugging">[1]</a></sup> On a first run started in <code>/</code>, creating <code>/oai.md</code> would fail, and the tool with it.</p>
+
+<div class="note"><strong>A tool with side effects needs a human in the loop.</strong> Tools are model-controlled, and the docs say hosts may ask for “approval dialogs for individual tool executions”.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/learn/server-concepts">[2]</a></sup> A local server “runs with your user account permissions”, so it can do anything you can do to your files.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">[3]</a></sup> <code>add_note</code> only appends to one file, which is about as safe as a writing tool gets. Keep it that narrow.</div>
+
+<h2>How a host starts a server</h2>
+<p>Claude Desktop reads <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> on macOS. Each key under <code>mcpServers</code> is “a friendly name for the server that appears in Claude Desktop”, with the <code>command</code> and <code>args</code> to launch it, and optionally an <code>env</code> block of environment variables.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">[3]</a></sup><sup class="cite"><a href="https://modelcontextprotocol.io/docs/tools/debugging">[1]</a></sup> The official Python example points uv at the project with <code>--directory</code>:<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/build-server">[4]</a></sup></p>
+<pre>"command": "uv",
+"args": ["--directory", "/ABSOLUTE/PATH/TO/PARENT/FOLDER/weather",
+         "run", "weather.py"]</pre>
+<p>Your file has this shape (path replaced with a placeholder):</p>
+<pre>{
+  "mcpServers": {
+    "Demo": {
+      "command": "uv",
+      "args": ["run", "--with", "mcp[cli]", "mcp", "run",
+               "/ABSOLUTE/PATH/…/ai/obsidian_agent.py"]
+    }
+  }
+}</pre>
+<p>Three things to spot:</p>
+<ol>
+  <li>The entry is called <code>Demo</code>, but it starts <code>obsidian_agent.py</code>, whose server calls itself <code>OAI</code>. The <em>key</em> is what you'll see in Claude.</li>
+  <li>The path in the real file points at a <code>src/github/dojo</code> folder, not where this clone lives. Absolute paths must match your machine.</li>
+  <li>There is no <code>--directory</code>. Started from <code>/</code>, uv finds no <code>pyproject.toml</code> or <code>uv.lock</code>, so <code>--with mcp[cli]</code> fetches the newest <code>mcp</code>. Tested here: that gave 2.4.1, and <code>import mcp.server.fastmcp</code> raised <code>ModuleNotFoundError</code>.</li>
+</ol>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Run the tool against a scratch vault. The lesson's script imports <code>obsidian_agent</code>, points <code>OBSIDIAN_PATH</code> at the repo's git-ignored <code>tmp/</code>, moves into a different working folder, and calls <code>add_note</code>. From <code>ai/</code>:
+<pre>uv run exercises/0003_note_in_tmp.py "first"</pre>
+  Before you read the output, predict: which file gets <code># OAI</code>? You'll see:
+<pre>tool returned: Added note: first
+
+--- vault: …/tmp/ai-0003/vault
+oai.md:
+- first
+
+--- working folder: …/tmp/ai-0003/workdir
+oai.md:
+# OAI</pre></li>
+  <li><strong>Break it on purpose:</strong> run it again with <code>"second"</code>. Predict first: does the heading get written again? (It doesn't: the vault file exists now, so <code>ensure_file()</code> does nothing.)</li>
+  <li><strong>Your turn:</strong> write a corrected config, in <code>tmp/</code>, not in Claude's real file. Use one entry per server, a clear name for each, and <code>--directory</code> so uv uses this project's lockfile:
+<pre>{
+  "mcpServers": {
+    "dojo-demo": {
+      "command": "uv",
+      "args": ["--directory", "/ABSOLUTE/PATH/TO/dojo/ai",
+               "run", "mcp", "run", "server.py"]
+    },
+    "dojo-notes": {
+      "command": "uv",
+      "args": ["--directory", "/ABSOLUTE/PATH/TO/dojo/ai",
+               "run", "mcp", "run", "obsidian_agent.py"]
+    }
+  }
+}</pre>
+  Save it as <code>../tmp/claude_desktop_config.json</code>, put in your real path (<code>pwd</code> in <code>ai/</code> prints it), and check it parses: <code>python3 -m json.tool ../tmp/claude_desktop_config.json</code>. Both commands were tested here with a client: they connect and list their tools.</li>
+</ol>
+<p>If you then copy an entry into Claude Desktop yourself: back up the real config first, quit Claude Desktop completely and reopen it, and if the server doesn't appear, read <code>tail -n 20 -F ~/Library/Logs/Claude/mcp*.log</code>.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/tools/debugging">[1]</a></sup> The docs also warn you may need the full path to <code>uv</code> (<code>which uv</code>) as the <code>command</code>.<sup class="cite"><a href="https://modelcontextprotocol.io/docs/develop/build-server">[4]</a></sup> That step wasn't tested here, and <code>dojo-notes</code> will write to your real vault, stray heading and all.</p>
+
+<div class="win"><strong>Your win:</strong> you've exercised a file-writing tool safely, found its bug from the output, and can read and fix a host config entry.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="ensure_file() writes the heading to a relative path, so it lands in the current working directory.">
+    <legend>1. In the exercise, where did the <code># OAI</code> heading end up?</legend>
+    <label><input type="radio" name="q1" value="a"> At the top of the vault file</label>
+    <label><input type="radio" name="q1" value="b"> In a file in the working folder</label>
+    <label><input type="radio" name="q1" value="c"> Nowhere at all, ensure_file never writes it</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="A server started from a host's config may get / as its working directory, so relative paths point somewhere else.">
+    <legend>2. Why should paths in <code>claude_desktop_config.json</code> be absolute?</legend>
+    <label><input type="radio" name="q2" value="a"> uv refuses to run any relative path</label>
+    <label><input type="radio" name="q2" value="b"> JSON files cannot hold relative path strings</label>
+    <label><input type="radio" name="q2" value="c"> The server's working directory may be <code>/</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The key under mcpServers is a friendly name shown in Claude Desktop. It needn't match anything in the code.">
+    <legend>3. What does the key under <code>mcpServers</code>, such as <code>"Demo"</code>, do?</legend>
+    <label><input type="radio" name="q3" value="a"> Names the server for you in Claude</label>
+    <label><input type="radio" name="q3" value="b"> Must match the FastMCP name in code</label>
+    <label><input type="radio" name="q3" value="c"> Picks which Python file uv will run</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="With no project in sight, --with mcp[cli] resolves the newest release, 2.4.1 when tested, which has no mcp.server.fastmcp.">
+    <legend>4. Started from <code>/</code>, which <code>mcp</code> does <code>uv run --with mcp[cli] …</code> get?</legend>
+    <label><input type="radio" name="q4" value="a"> The newest release, which is v2</label>
+    <label><input type="radio" name="q4" value="b"> The locked 1.6.0 from this project</label>
+    <label><input type="radio" name="q4" value="c"> Whatever Claude Desktop ships bundled inside</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://modelcontextprotocol.io/docs/develop/build-server">MCP docs: Build an MCP server</a>, Python tab, from “Testing your server with Claude for Desktop” to the end. Then the “Common issues” part of <a href="https://modelcontextprotocol.io/docs/tools/debugging">Debugging</a>. Both are written for SDK v2; the config and debugging advice applies unchanged.</p>
+<p>Keep the <a href="../reference/mcp-python.html">MCP in Python cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I pass the vault path through the config's <code>env</code> block instead of hard-coding it?”, “what would it take to port these servers to SDK v2?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-tools-and-resources.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../reference/mcp-python.html">Next: the cheat sheet</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

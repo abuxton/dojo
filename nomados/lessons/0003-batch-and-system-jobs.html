@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Batch and system jobs</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">NomadOS · Lesson 0003 · about 15 minutes</div>
+  <h1>Batch and system jobs</h1>
+  <p class="lede">Read a Nomad job file block by block, run a one-off job and an every-node service, and read their logs.</p>
+</header>
+
+<p><strong>Mission link:</strong> in NomadOS, a job file is what a systemd unit used to be. If you can choose the right job type and read the restart, resources and logs blocks, you can turn “run this on every machine” into one <code>nomad job run</code>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0002-server-and-client-agents.html">Lesson 0002</a>.)</p>
+<ol>
+  <li>Dev mode enables one driver that the cluster clients' config fails to enable. Which, and why does the client config fail?</li>
+  <li>On which port does a client join a server, and which <code>advertise</code> entry says so?</li>
+  <li>What does <code>bootstrap_expect = 1</code> give up?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p><a href="../jobs/hello-world.hcl"><code>jobs/hello-world.hcl</code></a>, trimmed of comments:</p>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">job "hello-world" {
+  datacenters = ["dc1"]
+  type = "batch"
+
+  group "hello" {
+    count = 1
+
+    restart {
+      attempts = 0
+      mode     = "fail"
+    }
+
+    task "say-hello" {
+      driver = "raw_exec"
+
+      config {
+        command = "/bin/bash"
+        args    = ["-c", "echo 'Hello from NomadOS! Nomad version:' &amp;&amp; nomad version"]
+      }
+
+      resources {
+        cpu    = 50
+        memory = 32
+      }
+    }
+  }
+}</pre>
+<p><a href="../jobs/system-service.hcl"><code>jobs/system-service.hcl</code></a> has the same shape, with these differences:</p>
+<pre>job "system-logger" {
+  type = "system"
+  group "logger" {
+    restart {
+      attempts = 5
+      interval = "10m"
+      delay    = "15s"
+      mode     = "delay"
+    }
+    task "write-logs" {
+      ...  # bash loop: echo time and hostname, sleep 10
+      logs {
+        max_files     = 5
+        max_file_size = 10
+      }</pre>
+
+<h2>The idea: job, group, task</h2>
+<p>A <strong>job</strong> “declares a workload for Nomad”. A <strong>task group</strong> is “a set of tasks that must be run together”, and a <strong>task</strong> is “the smallest unit of work”. When the scheduler places a group on a node, that's an <strong>allocation</strong>: “a mapping between a task group in a job and a client node”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/glossary">[1]</a></sup></p>
+
+<h3>The <code>type</code> line picks the scheduler</h3>
+<table>
+  <tr><th>Type</th><th>What the docs say</th><th>In this folder</th></tr>
+  <tr><td><code>service</code> (the default)</td><td>For “long lived services that should never go down”.</td><td>None.</td></tr>
+  <tr><td><code>batch</code></td><td>“Intended to run until they exit successfully.”</td><td><code>hello-world</code></td></tr>
+  <tr><td><code>system</code></td><td>Runs “on all clients that meet the job's constraints”, and is re-evaluated “when clients join the cluster”.</td><td><code>system-logger</code></td></tr>
+  <tr><td><code>sysbatch</code></td><td>Like <code>system</code>, but once a task exits successfully “it is not restarted on that client”.</td><td>None.</td></tr>
+</table>
+<p>Sources: the <a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">schedulers page</a><sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">[2]</a></sup> and the <a href="https://developer.hashicorp.com/nomad/docs/job-specification/job#type"><code>job</code> block</a>.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/job-specification/job">[3]</a></sup> A <code>system</code> job is the closest thing to a systemd unit enabled on every machine: add a node and it gets a copy.</p>
+
+<h3>The other blocks</h3>
+<table>
+  <tr><th>Block</th><th>Meaning</th></tr>
+  <tr><td><code>datacenters</code></td><td>Where the job may run. The default is <code>["*"]</code>, any datacenter,<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/job-specification/job">[3]</a></sup> so <code>["dc1"]</code> narrows it to this cluster's one.</td></tr>
+  <tr><td><code>restart</code></td><td>Restarts on the same node. <code>mode = "fail"</code>: stop once <code>attempts</code> are used. <code>mode = "delay"</code>: wait for another <code>interval</code>, then carry on. Defaults are 3 attempts in 24 h for batch, and 2 in 30 min for service and system.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/job-specification/restart">[4]</a></sup></td></tr>
+  <tr><td><code>resources</code></td><td><code>cpu</code> in MHz (default 100), <code>memory</code> in MB (default 300).<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/job-specification/resources">[5]</a></sup></td></tr>
+  <tr><td><code>logs</code></td><td>Keep at most <code>max_files</code> rotated files of <code>max_file_size</code> MB each, for stdout and stderr.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/job-specification/logs">[6]</a></sup> This is the job's stand-in for journald.</td></tr>
+  <tr><td><code>driver = "raw_exec"</code></td><td>Runs the command “without any isolation”, as the same user as Nomad. It “should be used with extreme care and is disabled by default”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/drivers/raw_exec">[7]</a></sup> The <code>exec</code> driver isolates with cgroups and a chroot, but needs Linux and root.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/drivers/exec">[8]</a></sup></td></tr>
+</table>
+
+<div class="warn"><strong>Known issue, cluster mode:</strong> both jobs use <code>raw_exec</code>, and the cluster clients never switch it on (lesson 0002). So run them in <strong>dev mode</strong>, where <code>-dev</code> enables it. If you fix both the Compose key and the plugin block in your scratch copy, <code>system-logger</code> should land on both client nodes. That's untested here.</div>
+
+<h2>Do it</h2>
+<p>These steps need dev mode running from lesson 0002 (<code>docker run … --name nomados-dev nomados-learn</code>). The agent couldn't run them: Docker wasn't running and Nomad isn't installed on the host. Tell your agent what you see.</p>
+<ol class="steps">
+  <li>Validate, then submit, the batch job:
+<pre>docker exec nomados-dev \
+  nomad job validate /etc/nomad/jobs/hello-world.hcl
+docker exec nomados-dev \
+  nomad job run /etc/nomad/jobs/hello-world.hcl
+docker exec nomados-dev nomad job status hello-world</pre>
+  <code>job run</code> exits 0 when the job is placed, 2 when placement fails, 1 on other errors.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/commands/job/run">[9]</a></sup> The status should show the allocation complete.</li>
+  <li>Read its output. <code>-job</code> picks an allocation of that job for you:<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/commands/alloc/logs">[10]</a></sup>
+<pre>docker exec nomados-dev \
+  nomad alloc logs -job hello-world say-hello</pre>
+  <div class="note">The README's dev-mode log one-liner pipes through <code>python3</code>, which the Dockerfile doesn't install. Use the command above instead.</div></li>
+  <li>Now the system job, and follow its heartbeat (<kbd>Ctrl</kbd>+<kbd>C</kbd> to stop following):
+<pre>docker exec nomados-dev \
+  nomad job run /etc/nomad/jobs/system-service.hcl
+docker exec -it nomados-dev \
+  nomad alloc logs -f -job system-logger write-logs</pre>
+  A new line every 10 seconds, naming the host. Open <a href="http://localhost:4646">http://localhost:4646</a> and find both jobs in the UI.</li>
+  <li><strong>Break it on purpose:</strong> copy <code>hello-world.hcl</code> into your scratch folder, set <code>memory = 999999</code>, and submit it. Predict the exit code first.
+<pre>docker cp ../tmp/nomados-copy/jobs/hello-world.hcl \
+  nomados-dev:/tmp/big.hcl
+docker exec nomados-dev nomad job run /tmp/big.hcl
+echo "exit $?"</pre></li>
+  <li><strong>Your turn:</strong> make a scratch copy of <code>system-service.hcl</code> that's a <code>service</code> job with <code>count = 2</code> and a new job name. Predict how many allocations you'll get on a one-node dev cluster, then run it and check with <code>nomad job status</code>. Clean up with <code>nomad job stop -purge &lt;name&gt;</code>.</li>
+</ol>
+<p>When you've finished: <code>docker stop nomados-dev</code>.</p>
+
+<div class="win"><strong>Your win:</strong> you can pick between <code>batch</code>, <code>service</code> and <code>system</code> for a workload, read every block in a job file, and find a task's logs without hunting for allocation IDs.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="The system scheduler places the job on every client that meets its constraints.">
+    <legend>1. Which job type runs one copy on every eligible client?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>batch</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>service</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>system</code></label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="The system scheduler is also invoked when clients join, and places the job on the new node.">
+    <legend>2. A new client joins while <code>system-logger</code> is running. What happens?</legend>
+    <label><input type="radio" name="q2" value="a"> Nothing until you run the job again</label>
+    <label><input type="radio" name="q2" value="b"> The scheduler places a copy on it</label>
+    <label><input type="radio" name="q2" value="c"> The server moves an existing copy there</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="attempts = 0 with mode = &quot;fail&quot; allows no restarts at all.">
+    <legend>3. <code>hello-world</code> has <code>attempts = 0</code> and <code>mode = "fail"</code>. If its command fails, what does Nomad do?</legend>
+    <label><input type="radio" name="q3" value="a"> Retries it every fifteen seconds, without end</label>
+    <label><input type="radio" name="q3" value="b"> Restarts it three times, then gives up</label>
+    <label><input type="radio" name="q3" value="c"> Marks the task failed without restarting it</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="memory in the resources block is in MB.">
+    <legend>4. In <code>resources</code>, what does <code>memory = 32</code> mean?</legend>
+    <label><input type="radio" name="q4" value="a"> 32 megabytes reserved for the task</label>
+    <label><input type="radio" name="q4" value="b"> 32 percent of the node's memory</label>
+    <label><input type="radio" name="q4" value="c"> 32 kilobytes, the smallest unit allowed</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">Nomad docs: Schedulers</a>. It's short; read all four sections, then the <a href="https://developer.hashicorp.com/nomad/docs/job-specification/restart"><code>restart</code> block</a>.</p>
+<p>Keep the <a href="../reference/nomad-cheatsheet.html">Nomad cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “which job type would I use for a nightly backup on every node?”, or “how would I turn a systemd unit with <code>Restart=on-failure</code> into a Nomad <code>restart</code> block?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-server-and-client-agents.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../reference/nomad-cheatsheet.html">Cheat sheet</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

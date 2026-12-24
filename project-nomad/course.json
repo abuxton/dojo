@@ -1,0 +1,19 @@
+{
+  "title": "Project N.O.M.A.D. with Docker Compose",
+  "subject": "Infrastructure",
+  "summary": "Read, configure, run and safely tear down a six-service Compose stack for an offline knowledge server.",
+  "mission": "Run Project N.O.M.A.D. locally and understand its Compose file well enough to change, debug and tear it down safely.",
+  "mission_status": "confirmed",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Read the Compose file", "file": "lessons/0001-read-the-compose-file.html",
+     "summary": "Services, images, ports, named volumes, the default network", "code": ["docker-compose.yml"]},
+    {"id": "0002", "title": ".env files and secrets", "file": "lessons/0002-env-files-and-secrets.html",
+     "summary": "Interpolation, precedence, matching passwords, secrets", "code": [".env.example", "docker-compose.yml"]},
+    {"id": "0003", "title": "Run, inspect, tear down", "file": "lessons/0003-run-inspect-tear-down.html",
+     "summary": "depends_on and healthchecks, ps and logs, down vs down -v, socket and :latest risks", "code": ["README.md", "docker-compose.yml"]}
+  ],
+  "reference": [
+    {"title": "Docker Compose cheat sheet and glossary", "file": "reference/compose-cheatsheet.html"}
+  ]
+}

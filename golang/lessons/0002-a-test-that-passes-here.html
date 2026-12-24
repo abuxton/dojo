@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · A test that passes on your machine</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Go · Lesson 0002 · about 15 minutes</div>
+  <h1>A test that passes on your machine</h1>
+  <p class="lede">Run, read and add Go tests with <code>go test</code>, and find out why one of yours fails in French.</p>
+</header>
+
+<p><strong>Mission link:</strong> a pull request to a Go tool needs a test that passes on the maintainer's machine and in CI (continuous integration), not only on yours. This lesson finds a test that doesn't.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head before you scroll. (<a href="0001-one-module-two-major-versions.html">Lesson 0001</a>.)</p>
+<ol>
+  <li>What is the module path in <code>hello/go.mod</code>, and why is <code>rsc.io/quote/v3</code> a different module from <code>rsc.io/quote</code>?</li>
+  <li>Which file holds the hashes Go checks downloads against?</li>
+  <li>What does <code>go mod tidy -diff</code> change on disk?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p><a href="../hello/hello_test.go"><code>hello/hello_test.go</code></a>, from the same blog post as lesson 0001:<sup class="cite"><a href="https://go.dev/blog/using-go-modules">[1]</a></sup></p>
+<pre>//TestHello function to test hello
+func TestHello(t *testing.T) {
+	want := "Hello, world."
+	if got := Hello(); got != want {
+		t.Errorf("Hello() = %q, want %q", got, want)
+	}
+}
+func TestProverb(t *testing.T) {
+	want := "Concurrency is not parallelism."
+	if got := Proverb(); got != want {
+		t.Errorf("Proverb() = %q, want %q", got, want)
+	}
+}</pre>
+
+<h2>The rules <code>go test</code> follows</h2>
+<ul>
+  <li><strong>File name.</strong> “Ending a file's name with <code>_test.go</code> tells the <code>go test</code> command that this file contains test functions.”<sup class="cite"><a href="https://go.dev/doc/tutorial/add-a-test">[2]</a></sup> The test file is in <code>package hello</code>, so it can call <code>Hello()</code> directly.</li>
+  <li><strong>Function name and signature.</strong> <code>TestName(t *testing.T)</code>: the name starts <code>Test</code>, and <code>t</code> is how the test reports results.<sup class="cite"><a href="https://go.dev/doc/tutorial/add-a-test">[2]</a></sup></li>
+  <li><strong>Failing.</strong> “Errorf is equivalent to Logf followed by Fail”, and Fail “marks the function as having failed but continues execution”. <code>Fatalf</code> is Logf followed by <code>FailNow</code>, which stops the test.<sup class="cite"><a href="https://pkg.go.dev/testing">[3]</a></sup> Use <code>Errorf</code> when the rest of the test can still tell you something.</li>
+  <li><strong>got/want.</strong> Your tests print <code>Hello() = "…", want "…"</code>: the call, what came back, and what was expected. When it fails, you know which side is wrong.</li>
+</ul>
+
+<h2>What <code>go test</code> does for you</h2>
+<ul>
+  <li><strong>Two modes.</strong> <code>go test</code> with no package is “local directory mode”, and doesn't cache. <code>go test ./...</code> (or <code>go test .</code>) is “package list mode”: it caches passing results and prints <code>(cached)</code> when nothing changed. “The idiomatic way to disable test caching explicitly is to use <code>-count=1</code>.”<sup class="cite"><a href="https://pkg.go.dev/cmd/go#hdr-Test_packages">[4]</a></sup></li>
+  <li><strong>A free vet.</strong> “As part of building a test binary, go test runs go vet on the package and its test source files”, using “a high-confidence subset” of its checks.<sup class="cite"><a href="https://pkg.go.dev/cmd/go#hdr-Test_packages">[4]</a></sup></li>
+  <li><strong>Flags.</strong> <code>-v</code> lists every test and its result.<sup class="cite"><a href="https://go.dev/doc/tutorial/add-a-test">[2]</a></sup> <code>-run regexp</code> runs only tests whose names match. Offline: <code>go help test</code> and <code>go help testflag</code>.</li>
+</ul>
+
+<h2>Why <code>TestHello</code> depends on you</h2>
+<p><code>Hello()</code> returns <code>quote.Hello()</code>, which returns <code>sampler.Hello()</code>. That “returns a localized greeting”, and with no preferences given it uses <code>DefaultUserPrefs</code>, which “consults the $LC_ALL, $LC_MESSAGES, and $LANG environment variables, in that order.”<sup class="cite"><a href="https://pkg.go.dev/rsc.io/sampler@v1.3.1">[5]</a></sup> The test reads your machine's language. <code>TestProverb</code> doesn't: <code>Concurrency()</code> returns a fixed string.</p>
+
+<div class="note"><strong>Known issue, left alone.</strong> <code>TestHello</code> passes only where the locale gives an English greeting. That's fine for a tutorial and a trap in a real project, where CI runners and colleagues' laptops differ. Also, <code>//TestHello</code> and <code>//Package Hello test</code> lack the space after <code>//</code> that <code>gofmt</code> puts in (lesson 0003), and the Go docs say a package comment belongs in one file only.<sup class="cite"><a href="https://go.dev/doc/comment">[6]</a></sup></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>golang/hello/</code>, run every test, then again:
+<pre>go test ./...
+go test ./...</pre>
+The second line ends <code>(cached)</code>. Now force a real run, with names:
+<pre>go test -count=1 -v ./...</pre>
+You should see <code>--- PASS: TestHello</code> and <code>--- PASS: TestProverb</code>.</li>
+  <li>Run one test by name:
+<pre>go test -run Proverb -v ./...</pre></li>
+  <li><strong>Break it on purpose.</strong> Predict the output, then run it with a French locale for this one command:
+<pre>LC_ALL=fr LANG=fr go test -count=1 ./...</pre>
+You should see <code>Hello() = "Bonjour le monde.", want "Hello, world."</code> and <code>FAIL</code>. Your files haven't changed; only the environment has.</li>
+  <li><strong>Your turn</strong>, in a scratch copy (from the repo root: <code>cp -R golang/hello tmp/go-hello</code>, then <code>cd tmp/go-hello</code>). Add <code>func Optimise() string</code> to <code>hello.go</code>, returning <code>quoteV3.OptV3()</code>. Add <code>TestOptimise</code> to <code>hello_test.go</code> in the same got/want shape. Look up the string it should return with <code>go doc</code> or on pkg.go.dev, write the test first, and run:
+<pre>go test -run Opt -v ./...</pre></li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can add a Go test, run just that one, force a fresh run, and spot a test that depends on its environment.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="go test only reads files whose names end in _test.go.">
+    <legend>1. Which file will <code>go test</code> look in for tests?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>hello_tests.go</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>test_hello.go</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>hello_test.go</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Errorf is Logf then Fail: the test is marked failed and keeps running. Fatalf stops it.">
+    <legend>2. What does <code>t.Errorf</code> do after it prints its message?</legend>
+    <label><input type="radio" name="q2" value="a"> Marks the test failed and keeps going</label>
+    <label><input type="radio" name="q2" value="b"> Stops the test at once and fails</label>
+    <label><input type="radio" name="q2" value="c"> Stops every test in the whole package</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="In package list mode, go test reuses a passing result when the binary, flags, files and environment are unchanged.">
+    <legend>3. A second <code>go test ./...</code> prints <code>(cached)</code>. Why?</legend>
+    <label><input type="radio" name="q3" value="a"> The test binary was saved inside go.sum</label>
+    <label><input type="radio" name="q3" value="b"> Nothing changed, so Go reused the result</label>
+    <label><input type="radio" name="q3" value="c"> The tests were skipped because none failed</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="rsc.io/sampler reads LC_ALL, LC_MESSAGES and LANG to pick the greeting's language.">
+    <legend>4. <code>TestHello</code> fails on a French machine. Where does the French come from?</legend>
+    <label><input type="radio" name="q4" value="a"> The go.mod file sets a default language</label>
+    <label><input type="radio" name="q4" value="b"> The Go compiler translates every string constant</label>
+    <label><input type="radio" name="q4" value="c"> The sampler library reads locale environment variables</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://go.dev/doc/tutorial/add-a-test">Go tutorial: Add a test</a>. It's short. Then skim the overview of <a href="https://pkg.go.dev/testing">package testing</a>, as far as “Subtests and Sub-benchmarks”.</p>
+<p>Keep the <a href="../reference/go-modules-and-testing.html">Go modules and testing cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how could <code>TestHello</code> be made independent of my locale?”, “what's a table-driven test, and would it suit these two tests?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-one-module-two-major-versions.html">Previous: 0001 One module, two major versions</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-tools-that-guard-a-commit.html">Next: 0003 Tools that guard a commit</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

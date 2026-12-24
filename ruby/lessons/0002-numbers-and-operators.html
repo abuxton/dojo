@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Numbers and operators</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Lesson 0002 · about 15 minutes</div>
+  <h1>Numbers and operators</h1>
+  <p class="lede">Work out a Ruby sum in your head, precedence and integer division included, and name the results with variables.</p>
+</header>
+
+<p><strong>Mission link:</strong> a script that reports anything useful does sums. If you can't predict what <code>1 / 4</code> gives, you can't trust the report.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Before you scroll: how many newlines does <code>puts "hi\n"</code> print? What does <code>puts '#{x}'</code> print? Which character starts a one-line comment? (<a href="0001-printing-and-comments.html">Lesson 0001</a>.)</p>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../ex3.rb"><code>ex3.rb</code></a> and <a href="../ex4.rb"><code>ex4.rb</code></a>.</p>
+<pre>puts "Hens", 25 + 30 / 6
+puts "Roosters", 100 - 25 * 3 % 4
+puts "the origional", 3 + 2 + 1 - 5 + 4 % 2 - 1 / 4 + 6
+puts "simply loated", Float( 3 + 2 + 1 - 5 + 4 % 2 - 1 / 4 + 6)</pre>
+<pre>cars_driven = drivers
+carpool_capacity = cars_driven * space_in_a_car
+average_passengers_per_car = passengers / cars_driven</pre>
+<p>(Comments trimmed from the ex3 lines; the file is unchanged.)</p>
+
+<h2>The idea</h2>
+<p><strong>Precedence.</strong> Ruby's table puts <code>*</code>, <code>/</code> and <code>%</code> above <code>+</code> and <code>-</code>, and those above the comparisons <code>&gt; &gt;= &lt; &lt;=</code>.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/precedence_rdoc.html">[1]</a></sup> Operators on the same level work left to right. So <code>100 - 25 * 3 % 4</code> is <code>100 - ((25 * 3) % 4)</code> = <code>100 - 3</code> = 97, and <code>3 + 2 &lt; 5 - 7</code> compares 5 with −2.</p>
+<p><strong>Integer division rounds down.</strong> Dividing one Integer by another gives an Integer. The docs' examples show it rounds towards minus infinity: <code>-4 / 3</code> is <code>-2</code>. Divide by a Float (<code>4 / 3.0</code>) or use <code>fdiv</code> to get a Float.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/Integer.html">[2]</a></sup> That's why <code>1 / 4</code> in ex3 is <code>0</code>, and ex4's “about 3 in each car” is exact only because 90 / 30 divides evenly.</p>
+<p><strong>Variables are names for values.</strong> A local variable name “must start with a lowercase US-ASCII letter” (or a character with the eighth bit set) and “may contain letters, numbers, an <code>_</code>”.<sup class="cite"><a href="https://docs.ruby-lang.org/en/3.3/syntax/assignment_rdoc.html">[3]</a></sup> ex4's <code>cars_not_driven</code> reads like the sentence it stands for.</p>
+<div class="note"><strong>About the comments in ex3.</strong> The comment on the Roosters line says Ruby splits the sum into “2 halves either side of the central operand”. It doesn't: it follows the precedence table above. And the “precedence controlled” line isn't the same sum with brackets added; it divides everything by <code>(4 + 6)</code>, so it's a different calculation, and prints <code>0</code> because of integer division. Line 25, <code>theFloat -1</code>, also makes <code>ruby -w</code> warn that the <code>-</code> is ambiguous; <code>theFloat - 1</code> wouldn't. All this is listed in <a href="../NOTES.md">NOTES.md</a>; the file stays as you wrote it.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Cover the screen and predict ex3's first four numbers (Hens, Roosters, the original, <code>Float</code>). Then, from <code>ruby/</code>:
+<pre>ruby ex3.rb</pre>
+  You should see 30, 97, 7 and 7.0.</li>
+  <li>Run <code>ruby ex4.rb</code>. The last line says 3 per car.</li>
+  <li><strong>Break it on purpose:</strong> predict, then check:
+<pre>ruby -e 'p 90 / 31, 90 / 31.0, 7 / 2, -7 / 2'</pre>
+  You'll get <code>2</code>, a Float near 2.9, <code>3</code> and <code>-4</code>. The last one surprises most people.</li>
+  <li><strong>Your turn:</strong> in a scratch copy (<code>cp ex4.rb ../tmp/ruby/ex4.rb</code>), set <code>passengers = 100</code> and make the average print as a Float with <code>fdiv</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can evaluate a mixed Ruby expression by hand, and you know when you'll get an Integer back instead of a Float.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="* binds tighter than +, so it is 2 + (3 * 4).">
+    <legend>1. What is <code>2 + 3 * 4</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> 20, because Ruby works left to right</label>
+    <label><input type="radio" name="q1" value="b"> 24, because both operators share a level</label>
+    <label><input type="radio" name="q1" value="c"> 14, because multiplication is worked out first</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Integer / Integer rounds down to an Integer: 1 / 4 is 0.">
+    <legend>2. Why does ex3 print <code>0</code> for <code>1 / 4</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> Integer division drops the fractional part</label>
+    <label><input type="radio" name="q2" value="b"> Ruby rounds every result to nearest</label>
+    <label><input type="radio" name="q2" value="c"> Percent signs run before the division</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Integer division rounds towards minus infinity, so -3.5 becomes -4.">
+    <legend>3. What does <code>-7 / 2</code> give?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>-3</code>, it rounds toward zero</label>
+    <label><input type="radio" name="q3" value="b"> <code>-4</code>, it rounds toward negative</label>
+    <label><input type="radio" name="q3" value="c"> <code>-3.5</code>, it keeps the fraction</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Comparisons sit below + and -, so both sides are worked out first: 5 &lt; -2 is false.">
+    <legend>4. In <code>3 + 2 &lt; 5 - 7</code>, what happens first?</legend>
+    <label><input type="radio" name="q4" value="a"> Ruby compares two with five</label>
+    <label><input type="radio" name="q4" value="b"> Ruby raises an operator error</label>
+    <label><input type="radio" name="q4" value="c"> Ruby does both side sums</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.ruby-lang.org/en/3.3/syntax/precedence_rdoc.html">Ruby 3.3 docs: Operator precedence</a>. It's one table: find where <code>%</code> sits.</p>
+<p>Keep the <a href="../reference/ruby-basics.html">Ruby basics cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does Ruby round <code>-7 / 2</code> down rather than towards zero?”, or “what does <code>Float()</code> do with a string?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-printing-and-comments.html">Previous: 0001 Printing and comments</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-strings-that-build-themselves.html">Next: 0003 Strings that build themselves</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

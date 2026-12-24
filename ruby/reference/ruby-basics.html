@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Ruby basics</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Ruby the Hard Way · Reference</div>
+  <h1>Ruby basics</h1>
+  <p class="lede">Output, sums, strings and input from ex1 to ex14 on one sheet. Checked against Ruby 3.3.</p>
+</header>
+
+<h2>Output</h2>
+<table>
+  <tr><th>Call</th><th>Writes</th></tr>
+  <tr><td><code>puts a, b</code></td><td>Each object, then a newline unless it already ends in one. An array: each element. No arguments: a newline.</td></tr>
+  <tr><td><code>print a, b</code></td><td>The objects, no newline added.</td></tr>
+  <tr><td><code>p obj</code></td><td><code>obj.inspect</code> and a newline: quotes and escapes visible. For debugging.</td></tr>
+</table>
+<p>Sources: <a href="https://docs.ruby-lang.org/en/3.3/IO.html#method-i-puts">IO#puts</a>, <a href="https://docs.ruby-lang.org/en/3.3/Kernel.html#method-i-p">Kernel#p</a>.</p>
+
+<h2>Comments</h2>
+<pre># to the end of the line
+puts "hi"   # after code too
+=begin
+a block: =begin and =end at the very start of their lines
+=end</pre>
+<p>Source: <a href="https://docs.ruby-lang.org/en/3.3/syntax/comments_rdoc.html">Comments</a>.</p>
+
+<h2>Numbers</h2>
+<table>
+  <tr><th>Precedence, high to low (part)</th><th>Example</th></tr>
+  <tr><td><code>**</code></td><td><code>2 ** 3</code> → 8</td></tr>
+  <tr><td><code>*  /  %</code></td><td><code>25 * 3 % 4</code> → 3</td></tr>
+  <tr><td><code>+  -</code></td><td><code>100 - 3</code> → 97</td></tr>
+  <tr><td><code>&gt;  &gt;=  &lt;  &lt;=</code></td><td><code>3 + 2 &lt; 5 - 7</code> → false</td></tr>
+  <tr><td><code>==  !=</code></td><td><code>5 == 5.0</code> → true</td></tr>
+</table>
+<pre>7 / 2      # 3     Integer / Integer rounds down
+-7 / 2     # -4    ... towards minus infinity
+7 % 3      # 1
+7 / 2.0    # 3.5   a Float on either side gives a Float
+7.fdiv(2)  # 3.5</pre>
+<p>Sources: <a href="https://docs.ruby-lang.org/en/3.3/syntax/precedence_rdoc.html">Precedence</a>, <a href="https://docs.ruby-lang.org/en/3.3/Integer.html">Integer</a>.</p>
+
+<h2>Strings</h2>
+<pre>"a #{x} b"            # interpolation: double quotes only
+'a #{x} b'            # printed exactly as typed
+"left" + "right"      # join; both must be strings
+"-" * 10              # repeat
+"%s is %d" % ["age", 7]   # format; several values in an array</pre>
+<table>
+  <tr><th>Escape</th><th>Means</th><th>Escape</th><th>Means</th></tr>
+  <tr><td><code>\n</code></td><td>newline</td><td><code>\\</code></td><td>one backslash</td></tr>
+  <tr><td><code>\t</code></td><td>tab</td><td><code>\"</code></td><td>a double quote</td></tr>
+  <tr><td><code>\s</code></td><td>space</td><td><code>\e</code></td><td>escape (0x1b)</td></tr>
+  <tr><td><code>\xnn</code></td><td>hex byte</td><td><code>\u{nnnn}</code></td><td>Unicode character</td></tr>
+</table>
+<p>Single-quoted strings only understand <code>\'</code> and <code>\\</code>. Sources: <a href="https://docs.ruby-lang.org/en/3.3/syntax/literals_rdoc.html">Literals</a>, <a href="https://docs.ruby-lang.org/en/3.3/String.html">String</a>, <a href="https://docs.ruby-lang.org/en/3.3/format_specifications_rdoc.html">Format specifications</a>.</p>
+
+<h2>Heredocs</h2>
+<pre>puts &lt;&lt;~MENU
+  1. Tea #{sugar}
+  2. Coffee
+MENU</pre>
+<table>
+  <tr><th>Opener</th><th>Closing word</th><th>Content</th></tr>
+  <tr><td><code>&lt;&lt;END</code></td><td>at the start of a line</td><td>as typed</td></tr>
+  <tr><td><code>&lt;&lt;-END</code></td><td>may be indented</td><td>as typed</td></tr>
+  <tr><td><code>&lt;&lt;~END</code></td><td>may be indented</td><td>smallest indent removed</td></tr>
+  <tr><td><code>&lt;&lt;'END'</code></td><td>as above</td><td>no <code>#{}</code>, no escapes</td></tr>
+</table>
+
+<h2>Input</h2>
+<pre>first, second = ARGV       # command-line arguments, all strings
+ARGV[0]                    # the first; ARGV[4] is the fifth
+$0                         # the script's name
+answer = STDIN.gets.chomp  # one line from the keyboard, newline removed
+URI.open(url) { |f| ... }  # needs require 'open-uri'; Ruby 3: not plain open</pre>
+<ul>
+  <li>Bare <code>gets</code> reads files named in <code>ARGV</code> first. If your script takes arguments, use <code>STDIN.gets</code>.</li>
+  <li><code>$1</code> is a regex match group, not an argument.</li>
+  <li>Spare names in <code>a, b, c = list</code> become <code>nil</code>; extra values are ignored.</li>
+</ul>
+<p>Sources: <a href="https://docs.ruby-lang.org/en/3.3/globals_rdoc.html">Globals</a>, <a href="https://docs.ruby-lang.org/en/3.3/Kernel.html">Kernel</a>, <a href="https://docs.ruby-lang.org/en/3.3/OpenURI.html">OpenURI</a>, <a href="https://docs.ruby-lang.org/en/3.3/NEWS/NEWS-3_0_0_md.html">Ruby 3.0 NEWS</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>String</dt><dd>A piece of text. Double-quoted strings interpolate and escape; single-quoted ones don't.</dd>
+  <dt>Interpolation</dt><dd>Putting a value into a string with <code>#{...}</code>.</dd>
+  <dt>Concatenation</dt><dd>Joining two strings into a new one with <code>+</code>.</dd>
+  <dt>Escape sequence</dt><dd>A backslash and a character standing for something hard to type, such as <code>\n</code>.</dd>
+  <dt>Format string</dt><dd>A string with <code>%s</code>, <code>%d</code> and similar markers that <code>%</code> fills in.</dd>
+  <dt>Heredoc (here document)</dt><dd>A multi-line string that starts with <code>&lt;&lt;IDENT</code> and ends at a line beginning with <code>IDENT</code>.</dd>
+  <dt>Precedence</dt><dd>The order operators are worked out in when there are no brackets.</dd>
+  <dt>Integer division</dt><dd>Dividing two Integers: the result is an Integer, rounded down.</dd>
+  <dt>Local variable</dt><dd>A name for a value, starting with a lowercase letter, such as <code>cars_driven</code>.</dd>
+  <dt>Multiple assignment</dt><dd>Setting several names at once: <code>a, b = ARGV</code>.</dd>
+  <dt>ARGV</dt><dd>The array of command-line arguments, all strings.</dd>
+  <dt>STDIN (standard input)</dt><dd>Where keyboard input, or a pipe, arrives.</dd>
+  <dt>Shebang</dt><dd>A first line starting <code>#!</code> that tells the shell which program runs the file.</dd>
+  <dt>Library</dt><dd>Code you load with <code>require</code>, such as <code>open-uri</code>.</dd>
+  <dt>Block</dt><dd>Code in <code>do … end</code> or <code>{ … }</code> handed to a method, such as <code>|f|</code> in ex12.</dd>
+  <dt>nil</dt><dd>Ruby's “no value”. It prints as nothing inside <code>#{}</code>.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-printing-and-comments.html">0001 Printing</a> <a href="../lessons/0002-numbers-and-operators.html">0002 Numbers</a> <a href="../lessons/0003-strings-that-build-themselves.html">0003 Strings</a> <a href="../lessons/0004-escapes-and-heredocs.html">0004 Heredocs</a> <a href="../lessons/0005-input-from-outside.html">0005 Input</a> <a href="../lessons/0006-reading-a-web-page.html">0006 Web page</a> <a href="../../index.html">All courses</a></nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Server and client agents</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">NomadOS · Lesson 0002 · about 15 minutes</div>
+  <h1>Server and client agents</h1>
+  <p class="lede">Read a Nomad agent config and say which lines make it a server or a client, then see what <code>entrypoint.sh</code> really starts.</p>
+</header>
+
+<p><strong>Mission link:</strong> every NomadOS machine boots into one Nomad agent, and its config file decides what that machine is: part of the control plane, or a worker that runs jobs. Reading that file, and checking its keys against the docs, is the core operator skill here.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head before you scroll. (<a href="0001-nomad-where-init-used-to-be.html">Lesson 0001</a>.)</p>
+<ol>
+  <li>In upstream NomadOS, is Nomad PID 1? What is?</li>
+  <li>Which Compose attribute did <code>cgroupns</code> need to be?</li>
+  <li>At what address do the clients expect to find the server?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>One <code>nomad</code> binary, two roles. <a href="../config/nomad-server.hcl"><code>config/nomad-server.hcl</code></a>:</p>
+<pre>server {
+  enabled          = true
+  bootstrap_expect = 1
+}
+
+client {
+  enabled = false
+}
+
+advertise {
+  http = "172.20.0.10:4646"
+  rpc  = "172.20.0.10:4647"
+  serf = "172.20.0.10:4648"
+}</pre>
+<p>And <a href="../config/nomad-client.hcl"><code>config/nomad-client.hcl</code></a>:</p>
+<pre>client {
+  enabled = true
+
+  server_join {
+    retry_join     = ["172.20.0.10:4647"]
+    retry_max      = 10
+    retry_interval = "5s"
+  }
+
+  options = {
+    "driver.allowlist"     = "exec,raw_exec"
+    "raw_exec.enable"      = "1"
+  }
+
+  state_dir = "/var/lib/nomad/client"
+}
+
+server {
+  enabled = false
+}</pre>
+<p>Both files also set the same top-level keys: <code>datacenter = "dc1"</code>, <code>region = "global"</code>, <code>data_dir</code>, <code>bind_addr = "0.0.0.0"</code>, and the default <code>ports</code> 4646, 4647 and 4648.</p>
+
+<h2>The idea: what each line means</h2>
+<table>
+  <tr><th>Key</th><th>Meaning (from the docs)</th></tr>
+  <tr><td><code>server.enabled</code></td><td>“Specifies if this agent should run in server mode.”<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration/server">[1]</a></sup> Servers are “the brains of the cluster”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/glossary">[2]</a></sup></td></tr>
+  <tr><td><code>bootstrap_expect</code></td><td>“The number of server nodes to wait for before bootstrapping.” 3 or 5 is usual; “a value of <code>1</code> does not provide any fault tolerance”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration/server">[1]</a></sup></td></tr>
+  <tr><td><code>client.enabled</code></td><td>Turns on client mode, which runs tasks. “All other client configuration options depend on this value.”<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration/client">[3]</a></sup></td></tr>
+  <tr><td><code>advertise.rpc</code></td><td>“The address used to advertise to Nomad clients for connecting to Nomad servers for RPC.”<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration">[4]</a></sup> That's why the client joins on <code>:4647</code>.</td></tr>
+  <tr><td><code>retry_join</code>, <code>retry_max</code>, <code>retry_interval</code></td><td>Servers to join, retried. <code>retry_max</code> is the number of attempts “before exiting with a return code of 1”; 0 means forever.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration/server_join">[5]</a></sup> Here: 10 tries, 5 s apart, then the agent exits and Compose's <code>restart: unless-stopped</code> starts it again.</td></tr>
+  <tr><td><code>options</code></td><td>“A key-value mapping of internal configuration for clients, such as for driver configuration.” <code>driver.allowlist</code> disables every driver not listed.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration/client">[3]</a></sup></td></tr>
+</table>
+<p>With <code>-config</code> pointing at a folder, Nomad loads “any <code>.hcl</code> and <code>.json</code> files in the folder” and merges them “in lexicographical order”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration">[4]</a></sup> Here the folder holds one file, <code>nomad.hcl</code>, bind-mounted over the image's copy.</p>
+
+<div class="warn"><strong>Known issue: <code>"raw_exec.enable" = "1"</code> does nothing.</strong> <code>raw_exec</code> “is disabled by default”, and the old client option was <code>driver.raw_exec.enable</code>, deprecated since Nomad 0.9 “in favor of the plugin block”.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/drivers/raw_exec">[6]</a></sup> Nomad 1.8.4's source reads only that full key:<sup class="cite"><a href="https://github.com/hashicorp/nomad/blob/v1.8.4/drivers/rawexec/driver.go">[7]</a></sup>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">if v, err := strconv.ParseBool(opts["driver.raw_exec.enable"]); err == nil {
+    conf["enabled"] = v
+}</pre>
+So the two cluster clients start with <code>raw_exec</code> off, and lesson 0003's jobs, which all use it, should fail to place there. Not tested here.</div>
+
+<p><a href="../config/init.json"><code>config/init.json</code></a> is the same kind of client config in JSON, copied from upstream with <code>retry_join</code> changed to <code>["nomad-server", "172.20.0.10"]</code> and two <code>_comment</code> keys added.<sup class="cite"><a href="https://github.com/jboero/nomados/blob/master/config/init.json">[8]</a></sup> Nothing in this folder uses it: the Dockerfile never copies it.</p>
+
+<h2>What <code>entrypoint.sh</code> starts</h2>
+<p><a href="../entrypoint.sh"><code>entrypoint.sh</code></a> imitates <code>nomadinit.c</code>: it sets the hostname from <code>NOMAD_NODE_NAME</code>, brings up <code>lo</code>, then picks a branch on <code>NOMAD_MODE</code>:</p>
+<pre>if [ "$NOMAD_MODE" = "dev" ]; then
+    exec nomad agent \
+        -dev \
+        -bind=0.0.0.0 \
+        -log-level=INFO \
+        2&gt;&amp;1 | tee /var/log/nomad/nomad.log
+elif [ "$NOMAD_MODE" = "server" ]; then
+    exec nomad agent \
+        -config="${NOMAD_CONFIG_DIR}" \
+        ...</pre>
+<p>The <code>server</code> and <code>client</code> branches run the identical command: the role comes from whichever file Compose mounted. Dev mode ignores the config folder. <code>-dev</code> is “a pre-configured dual-role agent (client + server)”;<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/commands/agent">[9]</a></sup> in 1.8.4 it also sets <code>"driver.raw_exec.enable": "true"</code>, so <code>raw_exec</code> works in dev mode.<sup class="cite"><a href="https://github.com/hashicorp/nomad/blob/v1.8.4/command/agent/config.go">[10]</a></sup></p>
+
+<div class="warn"><strong>Known issue: Nomad isn't PID 1 here.</strong> The comment says <code>exec</code> lets Nomad “receive signals … directly”. But in bash, “each command in a multi-command pipeline … is executed in its own subshell”.<sup class="cite"><a href="https://www.gnu.org/software/bash/manual/html_node/Pipelines.html">[11]</a></sup> <code>exec</code> replaces that subshell, so the script's bash stays PID 1, with <code>nomad</code> and <code>tee</code> below it. Docker warns that PID 1 “ignores any signal with the default action”,<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/container/run/">[12]</a></sup> so <code>docker stop</code> will probably wait out its timeout. Also, <code>NOMAD_NODE_NAME</code> is never passed to Nomad; it works only because a node's <code>name</code> defaults to the hostname.<sup class="cite"><a href="https://developer.hashicorp.com/nomad/docs/configuration">[4]</a></sup></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>nomados/</code>, run the exercise, which has the same shape as the entrypoint with <code>echo</code> in place of Nomad:
+<pre>bash exercises/0002_exec_in_pipeline.sh</pre>
+  If <code>exec</code> replaced the script, the last line would never print. It does print.</li>
+  <li>Compare this folder's <code>init.json</code> with upstream's. From the repo root:
+<pre>curl -fsSL -o tmp/upstream-init.json \
+  https://raw.githubusercontent.com/jboero/nomados/\
+master/config/init.json
+diff tmp/upstream-init.json nomados/config/init.json</pre>
+  Only the comments and <code>retry_join</code> differ.</li>
+  <li><strong>On your machine, with Docker running</strong> (not run by the agent): build the image and start dev mode. On an Apple silicon Mac add <code>--build-arg NOMAD_ARCH=linux_arm64</code> to the build.
+<pre>docker build -t nomados-learn .
+docker run --rm -d --privileged -p 4646:4646 \
+  -e NOMAD_MODE=dev --name nomados-dev nomados-learn
+docker exec nomados-dev ps -eo pid,ppid,comm</pre>
+  Predict first: which command will have PID 1? Then check <code>docker exec nomados-dev nomad server members</code> and <code>nomad node status</code>: one agent, both roles.</li>
+  <li><strong>Break it on purpose:</strong> validate the client config without starting an agent:
+<pre>docker run --rm --entrypoint nomad nomados-learn \
+  config validate /etc/nomad.d/nomad.hcl</pre>
+  Predict: does the wrong <code>raw_exec.enable</code> key fail? (It probably won't: <code>options</code> is a free-form map, so a validator can't know which keys are real. That's why you check keys against the docs.)</li>
+  <li><strong>Your turn:</strong> in your scratch copy (<code>tmp/nomados-copy/config/nomad-client.hcl</code>), add the documented way to turn the driver on, then validate the copy by mounting it into the image. From <code>nomados/</code>:
+<pre>plugin "raw_exec" {
+  config {
+    enabled = true
+  }
+}</pre>
+<pre>docker run --rm --entrypoint nomad \
+  -v "$PWD/../tmp/nomados-copy/config/nomad-client.hcl:/c.hcl" \
+  nomados-learn config validate /c.hcl</pre></li>
+</ol>
+<p>Stop dev mode when you're done: <code>docker stop nomados-dev</code>. Time how long it takes.</p>
+
+<div class="win"><strong>Your win:</strong> you can point at the lines that make an agent a server or a client, explain how a client finds its server, and catch a config key that looks right but does nothing.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="client.enabled = true makes the agent run tasks; server.enabled = false keeps it out of the control plane.">
+    <legend>1. Which lines make <code>nomad-client.hcl</code> a worker and not a server?</legend>
+    <label><input type="radio" name="q1" value="a"> client enabled true, and server enabled false</label>
+    <label><input type="radio" name="q1" value="b"> The retry_join address pointing at the server</label>
+    <label><input type="radio" name="q1" value="c"> Setting the datacenter to dc1 in both</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Nomad reads only driver.raw_exec.enable, and that form is deprecated in favour of the plugin block.">
+    <legend>2. Why does <code>"raw_exec.enable" = "1"</code> leave raw_exec switched off?</legend>
+    <label><input type="radio" name="q2" value="a"> The value has to be true, not one</label>
+    <label><input type="radio" name="q2" value="b"> Options only apply to server agents, never clients</label>
+    <label><input type="radio" name="q2" value="c"> Nomad only ever reads the longer key driver.raw_exec.enable</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Every part of a bash pipeline runs in its own subshell, so exec replaces the subshell and bash stays PID 1.">
+    <legend>3. In the container, why isn't Nomad PID 1 despite <code>exec</code>?</legend>
+    <label><input type="radio" name="q3" value="a"> Docker always runs its own init first</label>
+    <label><input type="radio" name="q3" value="b"> The pipe puts exec in a subshell</label>
+    <label><input type="radio" name="q3" value="c"> Nomad forks itself into the background first</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://developer.hashicorp.com/nomad/docs/configuration/client">Nomad docs: the <code>client</code> block</a>. Read the parameter list and the <code>options</code> section, then skim the <a href="https://developer.hashicorp.com/nomad/docs/configuration/server"><code>server</code> block</a> for <code>bootstrap_expect</code>.</p>
+<p>Keep the <a href="../reference/nomad-cheatsheet.html">Nomad cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I rewrite the last line of <code>entrypoint.sh</code> so Nomad really is PID 1 and its logs still reach a file?”, or “what does <code>bootstrap_expect = 3</code> need that this cluster doesn't have?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0001-nomad-where-init-used-to-be.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-batch-and-system-jobs.html">Next: 0003 Batch and system jobs</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

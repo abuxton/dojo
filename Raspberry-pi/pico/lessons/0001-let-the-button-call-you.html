@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Let the button call you</title>
+<link rel="stylesheet" href="../../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Pico · Lesson 0001 · about 15 minutes</div>
+  <h1>Let the button call you</h1>
+  <p class="lede">Swap Day 3's polling loop for a pin interrupt, so the main loop is free for other work.</p>
+</header>
+
+<p><strong>Mission link:</strong> your own projects need to react to the world <em>while</em> doing something else. Every Let it Glow script asked the button over and over, “are you pressed yet?” This lesson turns that round.</p>
+
+<h2>Polling vs interrupts</h2>
+<p>In <code>day03/07_clean_toggle.py</code> the loop reads the pin every 20 ms and looks for the change from 0 to 1, the <em>edge</em>. That works, but the loop can do nothing else, and if it sleeps for long it misses presses.</p>
+<p>With an <strong>interrupt</strong>, the RP2040 watches the pin in hardware. When the edge comes, MicroPython pauses your main code, calls a function you gave it (the <strong>handler</strong>, or ISR, for interrupt service routine), then carries on where it left off.</p>
+
+<pre>Pin.irq(handler=None, trigger=Pin.IRQ_FALLING | Pin.IRQ_RISING, *,
+        priority=1, wake=None, hard=False)</pre>
+<p>The handler “must take exactly one argument which is the <code>Pin</code> instance”.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/machine.Pin.html">[1]</a></sup> Your button has a pull-down resistor, so pressing it goes 0 → 1: a rising edge, <code>Pin.IRQ_RISING</code>.</p>
+
+<h2>Three rules for handlers</h2>
+<ol>
+  <li><strong>Keep it short.</strong> It interrupts everything else. The docs put this first: “Keep the code as short and simple as possible.”<sup class="cite"><a href="https://docs.micropython.org/en/latest/reference/isr_rules.html">[2]</a></sup></li>
+  <li><strong>Soft by default.</strong> With <code>hard=False</code> (the default) the handler runs a moment later, as a soft interrupt, and may create objects. With <code>hard=True</code> it runs at once but “may not allocate memory”: no new lists, strings or floats.<sup class="cite"><a href="https://docs.micropython.org/en/latest/library/machine.Pin.html">[1]</a></sup></li>
+  <li><strong>Hand results back through variables.</strong> The handler can't return anything to your loop. It sets a global, and the loop reads it. Here that's a <code>global</code> counter.</li>
+</ol>
+
+<div class="note">Buttons bounce: the contacts chatter 0-1-0-1 for a few milliseconds. Polling every 20 ms hid that. An interrupt sees <em>every</em> edge, so the handler has to ignore edges that arrive too soon after the last one it counted. <code>time.ticks_diff()</code> does that subtraction safely, even when the millisecond counter wraps round.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Wire the Day 3 circuit: red button to GP2, red LED to GP14 (see <a href="https://github.com/abuxton/pihut-advent/tree/main/let-it-glow/day03">Day 3</a>).</li>
+  <li>Plug the Pico in. From <code>Raspberry-pi/pico</code>, run the exercise with the course's venv (set up once, see the <a href="../README.md">course README</a>):
+<pre>.venv/bin/mpremote run exercises/0001_irq_toggle.py</pre></li>
+  <li>Press the button. The LED toggles at once, while the loop only prints the count every two seconds: the press no longer waits for the loop.</li>
+  <li><strong>Break it on purpose:</strong> set <code>DEBOUNCE_MS = 0</code> and run it again. Press a few times and compare the count with the presses you made. Then put it back.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a button that works with a main loop that never looks at it.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="Pin.irq passes the Pin that fired, and nothing else.">
+    <legend>1. What does MicroPython pass to a pin's handler?</legend>
+    <label><input type="radio" name="q1" value="a"> The time now, measured in whole milliseconds</label>
+    <label><input type="radio" name="q1" value="b"> The pin's new value, zero or one</label>
+    <label><input type="radio" name="q1" value="c"> The Pin object whose edge just fired</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="A hard handler runs at once, while the heap may be locked, so it can't allocate.">
+    <legend>2. Which is not allowed in a <code>hard=True</code> handler?</legend>
+    <label><input type="radio" name="q2" value="a"> Appending a new item to a list</label>
+    <label><input type="radio" name="q2" value="b"> Setting an output pin's value high</label>
+    <label><input type="radio" name="q2" value="c"> Adding one to an existing small int</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Interrupts catch every edge, bounces included. Slow polling skipped over them.">
+    <legend>3. Why does the IRQ version need debouncing when the 20 ms polling version didn't?</legend>
+    <label><input type="radio" name="q3" value="a"> Interrupts make the button contacts bounce</label>
+    <label><input type="radio" name="q3" value="b"> Interrupts see every single edge, including bounces</label>
+    <label><input type="radio" name="q3" value="c"> Interrupts only work with pull-up resistors</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="With a pull-up, a press pulls the pin from 1 to 0: a falling edge.">
+    <legend>4. Rewire the button to a pull-up (pressed reads 0). Which trigger now means “pressed”?</legend>
+    <label><input type="radio" name="q4" value="a"> <code>Pin.IRQ_RISING</code></label>
+    <label><input type="radio" name="q4" value="b"> <code>Pin.IRQ_HIGH_LEVEL</code></label>
+    <label><input type="radio" name="q4" value="c"> <code>Pin.IRQ_FALLING</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.micropython.org/en/latest/reference/isr_rules.html">MicroPython: Writing interrupt handlers</a>. Read the “Tips and recommended practices” list at the top. It's the rulebook for the next few lessons.</p>
+<p>Keep the <a href="../reference/micropython-events.html">events cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does the counter need <code>global</code>?”, “what's <code>micropython.schedule</code> for?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../../../hardware-lessons.html">All lessons</a>
+  <a href="0002-timers-do-the-waiting.html">Next: 0002 Timers do the waiting</a>
+</nav>
+</main>
+<script src="../../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

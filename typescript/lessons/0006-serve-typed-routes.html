@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 · Serve typed routes</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">TypeScript · Lesson 0006 · about 20 minutes</div>
+  <h1>Serve typed routes</h1>
+  <p class="lede">Run an Express server written in TypeScript, add a route safely, and make it tell the truth when it can't start.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is the mission's last step: a small web service with routes that return HTML and JSON. Everything from lessons 0001 to 0005 shows up in one file.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-run-it-and-know-who-checked-it.html">0001</a>, <a href="0003-typed-functions.html">0003</a>, <a href="0005-describe-data-with-interfaces.html">0005</a>.)</p>
+<ol>
+  <li>Does <code>node server.ts</code> check types? Does <code>ts-node</code>?</li>
+  <li>How do you write the type of a function that takes a string and returns nothing?</li>
+  <li>What's the difference between <code>??</code> and <code>||</code> when the value is <code>""</code>?</li>
+</ol>
+
+<h2>The code you wrote</h2>
+<p>This lesson teaches from <a href="../lab06-web-server/server.ts"><code>lab06-web-server/server.ts</code></a> and its <a href="../lab06-web-server/README.md">lab README</a>.</p>
+<pre>import express, { Request, Response } from "express";
+
+const app = express();
+const PORT = 3000;
+
+app.get("/hello", (_req: Request, res: Response) =&gt; {
+  res.json({
+    message: "Hello from TypeScript!",
+    timestamp: new Date().toISOString(),
+    language: "TypeScript",
+  });
+});
+
+app.listen(PORT, () =&gt; {
+  console.log(`\n🚀 TypeScript web server running!`);
+  ...
+});</pre>
+
+<h2>The idea</h2>
+<h3>A route is a function you hand over</h3>
+<p><code>app.get</code> “routes HTTP GET requests to the specified path with the specified callback functions.”<sup class="cite"><a href="https://expressjs.com/en/5x/api/application/">[1]</a></sup> The callback is a typed function, as in lesson 0003: it takes a request and a response and returns nothing useful. Given a string, <code>res.send</code> “sets the <code>Content-Type</code> to ‘text/html’”; <code>res.json</code> converts its argument “to a JSON string using JSON.stringify()”, with the right content type.<sup class="cite"><a href="https://expressjs.com/en/5x/api/response/">[2]</a></sup> The leading underscore in <code>_req</code> is a convention for “not used”.</p>
+<p>For a route <code>/user/:name</code>, “the ‘name’ property is available as <code>req.params.name</code>”.<sup class="cite"><a href="https://expressjs.com/en/5x/api/request/">[3]</a></sup></p>
+
+<h3>Annotations can throw information away</h3>
+<p>If you write <code>req: Request</code>, the installed typings (<code>@types/express-serve-static-core</code>) give <code>req.params</code> the general type <code>ParamsDictionary</code>, whose values are <code>string | string[]</code>. Leave the handler's parameters unannotated and TypeScript infers them from the route string itself, so <code>req.params.name</code> is a plain <code>string</code>. Lesson 0002's rule again: annotate where inference can't do better.</p>
+
+<h3><code>app.listen</code> reports errors to you</h3>
+<p>“If the server emits an <code>error</code> event (for example <code>EADDRINUSE</code>), the error is passed to this callback as its argument.”<sup class="cite"><a href="https://expressjs.com/en/5x/api/application/">[1]</a></sup> That's new in Express 5; in Express 4 “such errors would be thrown”.<sup class="cite"><a href="https://expressjs.com/en/guide/migrating-5.html">[4]</a></sup></p>
+<div class="warn"><strong>Known issue in the lab:</strong> <code>server.ts</code>'s callback takes no argument, so it ignores the error. Start a second copy while the first is running and it prints “🚀 TypeScript web server running!”, then quietly exits, because the port was taken. You'll see it, and fix it in your copy.</div>
+
+<h3>Never put raw input into HTML</h3>
+<p>“XSS happens when an application puts untrusted data into a page in a way that lets the browser treat it as code.” To put a variable in HTML safely, “use HTML entity encoding”: <code>&amp;</code> → <code>&amp;amp;</code>, <code>&lt;</code> → <code>&amp;lt;</code>, <code>&gt;</code> → <code>&amp;gt;</code>, <code>"</code> → <code>&amp;quot;</code>, <code>'</code> → <code>&amp;#x27;</code>.<sup class="cite"><a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">[5]</a></sup></p>
+<div class="warn"><strong>Known issue in the lab README:</strong> its <code>/greet/:name</code> challenge does <code>res.send(`&lt;h1&gt;Hello, ${name}! 👋&lt;/h1&gt;`)</code>. Visit <code>/greet/%3Cscript%3Ealert(1)%3C%2Fscript%3E</code> and the server sends back a working <code>&lt;script&gt;</code> tag. The type checker is happy with it: types don't know what's safe in HTML.</div>
+
+<div class="note"><strong>Why not <code>node lab06-web-server/server.ts</code>?</strong> Node's type stripping needs type-only imports marked with <code>type</code>; “without the <code>type</code> keyword, Node.js will treat the import as a value import, which will result in a runtime error.”<sup class="cite"><a href="https://nodejs.org/api/typescript.html">[6]</a></sup> <code>Request</code> and <code>Response</code> are imported as values, so on Node 26 it stops with <code>SyntaxError: Named export 'Request' not found</code>. <code>ts-node</code> compiles to CommonJS, where that import is fine.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>typescript/</code>, start the server:
+<pre>npx ts-node lab06-web-server/server.ts</pre>
+  Open <a href="http://localhost:3000">http://localhost:3000</a>, then <code>/hello</code> and <code>/labs</code>. In a second terminal, see the headers: <pre>curl -i http://localhost:3000/hello</pre> Look for <code>Content-Type: application/json; charset=utf-8</code>. (curl shows the JSON on one line; the lab README shows it pretty-printed.)</li>
+  <li><strong>Break it on purpose:</strong> with the first server still running, start the same command in the second terminal. Predict, then watch: it claims to be running and exits. That's the ignored <code>EADDRINUSE</code>. Stop the first server with Ctrl+C.</li>
+  <li><strong>Your turn,</strong> in a scratch copy (it must sit inside <code>typescript/</code> so it finds <code>node_modules</code>):
+<pre>mkdir -p tmp
+cp lab06-web-server/server.ts tmp/server.ts</pre>
+  In <code>tmp/server.ts</code>:
+  <ol>
+    <li>Make <code>app.listen</code>'s callback take <code>(error?: Error)</code>, and if there is one, print <code>error.message</code> and call <code>process.exit(1)</code>.</li>
+    <li>Above “Start server”, add an <code>escapeHtml(text: string): string</code> function that makes the five OWASP replacements (do <code>&amp;</code> first), and a route that uses it:
+<pre>app.get("/greet/:name", (req, res) =&gt; {
+  const { name } = req.params;
+  res.send(`&lt;h1&gt;Hello, ${escapeHtml(name)}! 👋&lt;/h1&gt;`);
+});</pre></li>
+    <li>Run <code>npx tsc --noEmit -p .</code>, then <code>npx ts-node tmp/server.ts</code>. <code>/greet/Alice</code> greets Alice; the <code>&lt;script&gt;</code> URL now shows the tag as text instead of running it (<code>curl</code> shows <code>&amp;lt;script&amp;gt;</code>). Start a second copy: it should say <code>Could not start: listen EADDRINUSE: address already in use :::3000</code>.</li>
+    <li>Add <code>: Request</code> and <code>: Response</code> to the greet handler's parameters and run <code>tsc</code> again: <code>TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'</code>. Take them off again.</li>
+  </ol></li>
+  <li>Stop every server you started with Ctrl+C.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> a TypeScript web server with a route that takes input, escapes it, and fails loudly when it can't start.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="Express 5 passes listen errors such as EADDRINUSE to the callback instead of throwing.">
+    <legend>1. In Express 5, where does an <code>EADDRINUSE</code> error from <code>app.listen</code> go?</legend>
+    <label><input type="radio" name="q1" value="a"> It is thrown as an exception</label>
+    <label><input type="radio" name="q1" value="b"> It is logged by Express itself</label>
+    <label><input type="radio" name="q1" value="c"> It is passed to your callback</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Types say what kind of value something is, not whether it's safe inside HTML.">
+    <legend>2. Why doesn't the type checker catch the README's XSS bug?</legend>
+    <label><input type="radio" name="q2" value="a"> The string is a valid string</label>
+    <label><input type="radio" name="q2" value="b"> Express turns checking off for routes</label>
+    <label><input type="radio" name="q2" value="c"> ts-node skips checks on server files</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="res.json stringifies its argument and sets a JSON content type.">
+    <legend>3. What does <code>res.json({ ok: true })</code> send?</legend>
+    <label><input type="radio" name="q3" value="a"> An HTML page that shows the object</label>
+    <label><input type="radio" name="q3" value="b"> A JSON string with a JSON type</label>
+    <label><input type="radio" name="q3" value="c"> A JavaScript file that the browser runs</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Unannotated, TypeScript infers the params from the route string, so name is a string.">
+    <legend>4. With no annotations on the handler, what type is <code>req.params.name</code> for the route <code>"/greet/:name"</code>?</legend>
+    <label><input type="radio" name="q4" value="a"> <code>string</code></label>
+    <label><input type="radio" name="q4" value="b"> <code>any</code></label>
+    <label><input type="radio" name="q4" value="c"> <code>unknown</code></label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://expressjs.com/en/5x/api/application/">Express 5 API: Application</a>. Read <code>app.get()</code> and <code>app.listen()</code>, including the note on errors. (The lab README's “Express with TypeScript guide” link returns 404.)</p>
+<p>Keep the <a href="../reference/typescript-basics.html">TypeScript cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I split this server into a routes file and a main file with <code>import</code>/<code>export</code>?”, or “how do I type the JSON body a <code>POST</code> route receives?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0005-describe-data-with-interfaces.html">Previous: 0005</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

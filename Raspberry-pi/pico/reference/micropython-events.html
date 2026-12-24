@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · MicroPython events on the Pico</title>
+<link rel="stylesheet" href="../../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Pico · Reference</div>
+  <h1>MicroPython events on the Pico</h1>
+  <p class="lede">Interrupts, timers and their rules on one sheet. It grows with each lesson.</p>
+</header>
+
+<h2>Pin interrupts</h2>
+<pre>from machine import Pin
+btn = Pin(2, Pin.IN, Pin.PULL_DOWN)
+
+def handler(pin):          # receives the Pin that fired
+    ...
+
+btn.irq(handler=handler, trigger=Pin.IRQ_RISING)   # start
+btn.irq(handler=None)                              # stop</pre>
+<table>
+  <tr><th>Trigger</th><th>Fires when</th><th>Typical use</th></tr>
+  <tr><td><code>Pin.IRQ_RISING</code></td><td>0 → 1</td><td>press, with a pull-down</td></tr>
+  <tr><td><code>Pin.IRQ_FALLING</code></td><td>1 → 0</td><td>press, with a pull-up</td></tr>
+  <tr><td><code>IRQ_RISING | IRQ_FALLING</code></td><td>either edge</td><td>press <em>and</em> release</td></tr>
+  <tr><td><code>Pin.IRQ_LOW_LEVEL</code> / <code>HIGH_LEVEL</code></td><td>while low / high</td><td>rare; level, not edge</td></tr>
+</table>
+<p>Source: <a href="https://docs.micropython.org/en/latest/library/machine.Pin.html">class Pin</a>.</p>
+
+<h2>Debounce with ticks</h2>
+<pre>import time
+last_ms = 0
+def handler(pin):
+    global last_ms
+    now = time.ticks_ms()
+    if time.ticks_diff(now, last_ms) &lt; 200:
+        return
+    last_ms = now
+    ...</pre>
+<p>Always compare ticks with <code>ticks_diff()</code>, never plain subtraction: the counter wraps.</p>
+
+<h2>Timers</h2>
+<pre>from machine import Timer
+t = Timer(period=500, mode=Timer.PERIODIC, callback=lambda t: led.toggle())
+t.deinit()                 # stop it
+Timer(period=5000, mode=Timer.ONE_SHOT, callback=lambda t: print("once"))</pre>
+<p>On the rp2 port there's no need for a timer id, and you can have as many as memory allows. Callbacks are soft by default; pass <code>hard=True</code> for hard-IRQ timing. Source: <a href="https://docs.micropython.org/en/latest/rp2/quickref.html">RP2 quick reference</a>.</p>
+
+<h2>asyncio</h2>
+<pre>import asyncio
+
+async def job():                 # a coroutine
+    while True:
+        ...
+        await asyncio.sleep_ms(500)   # never time.sleep() in a task
+
+async def main():
+    asyncio.create_task(job())   # runs alongside
+    await other_job()            # main waits on this
+
+try:
+    asyncio.run(main())
+finally:
+    asyncio.new_event_loop()     # reset the single loop for a clean next run</pre>
+<table>
+  <tr><th>Call</th><th>Does</th></tr>
+  <tr><td><code>asyncio.run(coro)</code></td><td>Starts the loop; runs until <code>coro</code> finishes.</td></tr>
+  <tr><td><code>asyncio.create_task(coro)</code></td><td>Schedules a task to run alongside; returns the Task.</td></tr>
+  <tr><td><code>await asyncio.sleep_ms(t)</code></td><td>Steps aside for <code>t</code> ms.</td></tr>
+  <tr><td><code>asyncio.gather(*aws)</code></td><td>Runs several at once; returns their results as a list.</td></tr>
+  <tr><td><code>flag = asyncio.ThreadSafeFlag()</code></td><td>IRQ → task bridge. Handler: <code>flag.set()</code>. Task: <code>await flag.wait()</code> (clears it on return). One waiter only.</td></tr>
+  <tr><td><code>asyncio.StreamReader(uart)</code></td><td>Wraps a UART; <code>await reader.readline()</code> waits for a line without blocking.</td></tr>
+</table>
+<p>Source: <a href="https://docs.micropython.org/en/latest/library/asyncio.html">asyncio</a>.</p>
+
+<h2>Handler rules</h2>
+<table>
+  <tr><th></th><th>Soft (default)</th><th>Hard (<code>hard=True</code>)</th></tr>
+  <tr><td>Runs</td><td>shortly after the event</td><td>immediately</td></tr>
+  <tr><td>Create objects (lists, strings, floats)</td><td>allowed</td><td><strong>not allowed</strong></td></tr>
+  <tr><td>Timing jitter</td><td>some, from garbage collection</td><td>minimal</td></tr>
+</table>
+<ul>
+  <li>Keep handlers short. Set a flag or a counter; do the real work in the main loop.</li>
+  <li>From a hard handler, <code>micropython.schedule(func, arg)</code> runs <code>func</code> soon, where allocation is safe.</li>
+  <li>Add <code>micropython.alloc_emergency_exception_buf(100)</code> near the top, so errors in hard handlers can be reported.</li>
+  <li>Never create or cancel <code>asyncio</code> tasks in a handler. Use <code>asyncio.ThreadSafeFlag</code>: the handler calls <code>.set()</code>, a task does <code>await flag.wait()</code>.</li>
+</ul>
+<p>Source: <a href="https://docs.micropython.org/en/latest/reference/isr_rules.html">Writing interrupt handlers</a>.</p>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Polling</dt><dd>Checking a value over and over in a loop to see if it changed.</dd>
+  <dt>Edge</dt><dd>The moment a digital signal changes: rising (0 → 1) or falling (1 → 0).</dd>
+  <dt>Interrupt (IRQ, interrupt request)</dt><dd>A hardware signal that makes the processor pause its current code to run a handler.</dd>
+  <dt>Handler / ISR (interrupt service routine)</dt><dd>The function run in response to an interrupt.</dd>
+  <dt>Soft IRQ / hard IRQ</dt><dd>Soft handlers run shortly after the event and may allocate memory. Hard handlers run at once and may not.</dd>
+  <dt>Bounce</dt><dd>The few milliseconds of 0-1 chatter as a switch's contacts settle.</dd>
+  <dt>Debounce</dt><dd>Ignoring edges that arrive too soon after the last one counted.</dd>
+  <dt>Periodic / one-shot timer</dt><dd>A timer that fires again and again, or once.</dd>
+  <dt>Coroutine</dt><dd>A function defined with <code>async def</code>. It can pause at each <code>await</code>.</dd>
+  <dt>Task</dt><dd>A coroutine scheduled to run on the event loop, taking turns with other tasks.</dd>
+  <dt>Event loop</dt><dd>The scheduler that runs tasks in turn. MicroPython has exactly one.</dd>
+  <dt>Yield / step aside</dt><dd>What a task does at an <code>await</code>: lets the others run.</dd>
+</dl>
+
+<nav class="course"><a href="../lessons/0001-let-the-button-call-you.html">0001 Interrupts</a> <a href="../lessons/0002-timers-do-the-waiting.html">0002 Timers</a> <a href="../lessons/0003-asyncio-several-jobs.html">0003 asyncio</a> <a href="../../../hardware-lessons.html">All lessons</a></nav>
+</main>
+</body>
+</html>

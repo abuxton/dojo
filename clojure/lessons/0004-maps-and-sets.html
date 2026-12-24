@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Maps and sets</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Clojure · Lesson 0004 · about 15 minutes</div>
+  <h1>Maps and sets</h1>
+  <p class="lede">Build, read and “change” maps and sets, and use a map, a keyword or a set as a function.</p>
+</header>
+
+<p><strong>Mission link:</strong> most real data is records (maps) and memberships (sets). Picking these over a list is the other half of the <a href="../MISSION.md">mission</a>'s “right collection for the job”. This lesson covers “Hashmaps” and “Sets”, lines 151 to 207 of <code>test.clj</code>.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>In your head: what does <code>(if false "a")</code> return? What does <code>&amp;</code> do in an argument vector? Which two values are logically false? And from <a href="0002-collections-and-sequences.html">lesson 0002</a>: does <code>conj</code> change the vector you give it? Check against <a href="0003-functions-and-useful-forms.html">lesson 0003</a>.</p>
+
+<h2>The code you wrote</h2>
+<p>From <a href="../test.clj"><code>test.clj</code></a>, lines 168 to 177:</p>
+<pre>; Retrieve a value from a map by calling it as a function
+(stringmap "a") ; => 1
+(keymap :a) ; => 1
+
+; Keywords can be used to retrieve their value from a map, too!
+(:b keymap) ; => 2
+
+; Don't try this with strings.
+;("a" stringmap)
+; => Exception: java.lang.String cannot be cast to clojure.lang.IFn</pre>
+
+<h2>The idea</h2>
+<p><strong>Maps</strong> are “alternating keys and values surrounded by <code>{</code> and <code>}</code>”.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> Commas are whitespace, “purely used for readability”.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> Keys can be anything, but keywords (<code>:a</code>) are usual: they “evaluate to themselves” and “provide very fast equality tests”.<sup class="cite"><a href="https://clojure.org/reference/data_structures">[2]</a></sup></p>
+<p><strong>Three ways to look up.</strong> <code>(get m k)</code> is the obvious one.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> Maps “are functions of their keys”, so <code>(m k)</code> works; and keywords implement <code>IFn</code> “for invoke() of one argument (a map)”, so <code>(:k m)</code> works too.<sup class="cite"><a href="https://clojure.org/reference/data_structures">[2]</a></sup> A string isn't a function, which is why line 176 is commented out. A missing key gives <code>nil</code>; don't call a map that might itself be <code>nil</code>.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup></p>
+<p><strong>“Changing” a map.</strong> <code>assoc</code> adds a key, or replaces its value if it's already there; <code>dissoc</code> removes keys.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> Both return a new map. Line 186 shows <code>keymap</code> unchanged afterwards.</p>
+<p><strong>Sets</strong> hold unique values. <code>conj</code> adds and <code>disj</code> (“disjoin”) removes.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> “Sets are functions of their members”,<sup class="cite"><a href="https://clojure.org/reference/data_structures">[2]</a></sup> so <code>(#{1 2 3} 1)</code> gives back <code>1</code> and <code>(#{1 2 3} 4)</code> gives <code>nil</code>. <code>(contains? s x)</code> answers plain <code>true</code> or <code>false</code>.</p>
+
+<div class="note"><strong>Order isn't part of the deal.</strong> The comments on lines 161 to 189 print <code>keymap</code> in two different orders. Both are fine: “maps are unordered”.<sup class="cite"><a href="https://clojure.org/guides/learn/hashed_colls">[1]</a></sup> (Small map literals are array maps, which keep insertion order only while unmodified;<sup class="cite"><a href="https://clojure.org/reference/data_structures">[2]</a></sup> that's the <code>PersistentArrayMap</code> on line 154.) Sets are the same, so line 198's <code>#{1 2 3 4}</code> may print in another order. And line 207's “clojure.sets” is a typo for <code>clojure.set</code>, which lesson 0005 loads.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>In <code>clojure/</code>, start <code>clj</code>.</li>
+  <li><strong>Predict, then evaluate</strong> lines 154 to 205, one form at a time. Skip line 176, but read the comment under it: it shows the error you'd get.</li>
+  <li><strong>Immutability again:</strong> after line 183's <code>assoc</code>, evaluate <code>keymap</code>. Predict first.</li>
+  <li><strong>Break it on purpose:</strong> predict <code>(get keymap :z :none)</code>, <code>(:z keymap)</code> and <code>(contains? #{1 2 3} 4)</code>. Then try <code>("a" stringmap)</code> yourself and read the error.</li>
+  <li><strong>Your turn:</strong> make <code>(def book {:title "Dune" :pages 412})</code>. In one form, add <code>:read true</code>, remove <code>:pages</code>, and return the <code>:title</code> of the result. (Hint: <code>(:title (dissoc (assoc …) …))</code>.) Then find the unique letters in <code>"mississippi"</code> with <code>set</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can build a record as a map, update it without changing the original, and test membership with a set.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="A keyword called with a map looks itself up in that map.">
+    <legend>1. <code>keymap</code> is <code>{:a 1 :b 2 :c 3}</code>. What does <code>(:b keymap)</code> return?</legend>
+    <label><input type="radio" name="q1" value="a"> <code>2</code></label>
+    <label><input type="radio" name="q1" value="b"> <code>nil</code></label>
+    <label><input type="radio" name="q1" value="c"> <code>:b</code></label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="assoc returns a new map; the original is untouched.">
+    <legend>2. After <code>(assoc keymap :d 4)</code>, what is <code>keymap</code>?</legend>
+    <label><input type="radio" name="q2" value="a"> A map with four keys</label>
+    <label><input type="radio" name="q2" value="b"> An error, maps are frozen</label>
+    <label><input type="radio" name="q2" value="c"> Still the original three-key map</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="A set called with a value returns it if it's a member, and nil if not.">
+    <legend>3. What does <code>(#{1 2 3} 4)</code> return?</legend>
+    <label><input type="radio" name="q3" value="a"> <code>4</code></label>
+    <label><input type="radio" name="q3" value="b"> <code>nil</code></label>
+    <label><input type="radio" name="q3" value="c"> <code>false</code></label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Maps, keywords and sets implement IFn. Strings don't, so they can't go in function position.">
+    <legend>4. Why does <code>("a" stringmap)</code> throw an error?</legend>
+    <label><input type="radio" name="q4" value="a"> Strings are not functions in Clojure</label>
+    <label><input type="radio" name="q4" value="b"> String keys must be keywords first</label>
+    <label><input type="radio" name="q4" value="c"> The map has no key a</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://clojure.org/guides/learn/hashed_colls">Learn Clojure: Hashed Collections</a>. Read the sets section, then the maps section up to “Representing application domain information”.</p>
+<p>Keep the <a href="../reference/clojure-tour.html">Clojure tour cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “when should I use <code>get</code> instead of calling the map?”, “what are <code>update</code> and <code>merge</code> for?”, or anything else that's unclear. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0003-functions-and-useful-forms.html">Previous: 0003</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0005-namespaces-and-java.html">Next: 0005 Namespaces and Java</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
