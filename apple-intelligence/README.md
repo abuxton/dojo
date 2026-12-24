@@ -1,5 +1,7 @@
 # Teach Session: Apple Intelligence, AFM, and Your Local Knowledge Graph
 
+Part of the Dojo: see [all courses](../index.html). [`course.json`](course.json) lists the lessons for the board.
+
 **Duration:** 60 minutes
 **Prerequisites:** a Mac, Terminal, Xcode Command Line Tools, and `sqlite3`
 
@@ -10,11 +12,11 @@ control: the store may contain personal data about you and other people.
 
 ## Interactive lessons
 
-Open the [lesson index](index.html) for the short, interactive course:
+Open the [lesson index](lessons/index.html) for the short, interactive course:
 
-1. [AFM and the Local Graph Boundary](0001-afm-and-local-graph-boundary.html)
-2. [Schema-First Local Graph Inspection](0002-schema-first-local-graph-inspection.html)
-3. [Schema Catalog and Safe Queries](0003-schema-catalog-and-safe-queries.html)
+1. [AFM and the Local Graph Boundary](lessons/0001-afm-and-local-graph-boundary.html)
+2. [Schema-First Local Graph Inspection](lessons/0002-schema-first-local-graph-inspection.html)
+3. [Schema Catalog and Safe Queries](lessons/0003-schema-catalog-and-safe-queries.html)
 
 > **Scope and confidence:** The Personal Knowledge Graph details in the article
 > are third-party reverse engineering, observed on macOS 26.6.2. They are not an
@@ -55,11 +57,11 @@ discovering a database on disk does not show that an AFM session reads it.
 
 ## Lesson 2 - Inspect the local store safely
 
-The utility at [`bin/intelligence-platform`](/Users/abuxton/src/github/dojo/lessons/apple-intelligence-personal-knowledge-graph/bin/intelligence-platform)
+The utility at [`bin/intelligence-platform`](bin/intelligence-platform)
 uses SQLite's read-only mode. Start with metadata:
 
 ```sh
-cd /Users/abuxton/src/github/dojo/lessons/apple-intelligence-personal-knowledge-graph
+cd apple-intelligence   # from the root of your dojo clone
 ./bin/intelligence-platform inventory
 ./bin/intelligence-platform tables
 ./bin/intelligence-platform schema
@@ -143,7 +145,7 @@ executes database commands:
 It does not send a prompt or access the local graph.
 
 ```sh
-cd /Users/abuxton/src/github/dojo/lessons/apple-intelligence-personal-knowledge-graph
+cd apple-intelligence   # from the root of your dojo clone
 mkdir -p .build
 xcrun swiftc -parse-as-library -framework FoundationModels bin/afm-check.swift -o .build/afm-check
 ./.build/afm-check
