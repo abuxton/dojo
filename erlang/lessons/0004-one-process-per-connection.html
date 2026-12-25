@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · One process per connection</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Erlang · Lesson 0004 · about 15 minutes</div>
+  <h1>One process per connection</h1>
+  <p class="lede">Run a small chat server where every connection is its own process, and break parts of it while people are connected.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is the article's architecture on your own machine: a process per connected user, a router that finds the recipient's process, and a store for people who are offline.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0002-one-process-one-mailbox.html">0002</a>, <a href="0003-let-a-supervisor-restart-it.html">0003</a>.)</p>
+<ol>
+  <li>Which restart type means “never restart”?</li>
+  <li>Under <code>rest_for_one</code>, what happens to children started <em>before</em> the one that died?</li>
+  <li>How can a process learn that another has died, without dying itself?</li>
+</ol>
+
+<h2>The code</h2>
+<p>Five small modules in <code>exercises/0004_connections/</code>:</p>
+<pre>chat_sup  (rest_for_one)
+|-- chat_router      who is online, and what waits for whom
+|-- chat_conn_sup    (simple_one_for_one)
+|   |-- chat_conn    Ada's connection
+|   <code>-- chat_conn    Bob's connection
+</code>-- chat_listener    owns the listening socket and accepts</pre>
+<p>Open <a href="../exercises/0004_connections/chat_sup.erl"><code>chat_sup.erl</code></a>, <a href="../exercises/0004_connections/chat_listener.erl"><code>chat_listener.erl</code></a>, <a href="../exercises/0004_connections/chat_conn_sup.erl"><code>chat_conn_sup.erl</code></a>, <a href="../exercises/0004_connections/chat_conn.erl"><code>chat_conn.erl</code></a> and <a href="../exercises/0004_connections/chat_router.erl"><code>chat_router.erl</code></a> side by side with this page.</p>
+
+<h2>The idea</h2>
+<h3>1. Accept, then hand over</h3>
+<pre>accept_loop(Listen) -&gt;
+    {ok, Socket} = gen_tcp:accept(Listen),
+    {ok, Conn} = chat_conn_sup:start_conn(Socket),
+    %% This process accepted the socket, so it owns it. Give it away
+    %% first, then tell the new owner it may start reading.
+    case gen_tcp:controlling_process(Socket, Conn) of
+        ok -&gt; chat_conn:socket_ready(Conn);
+        {error, _Reason} -&gt; exit(Conn, kill)
+    end,
+    accept_loop(Listen).</pre>
+<p>A socket has an <em>owner</em>: the process that receives its messages. The listener accepted the socket, so it is the owner until <code>controlling_process</code> gives it away, and only the owner may do that.<sup class="cite"><a href="https://www.erlang.org/doc/apps/kernel/gen_tcp.html">[1]</a></sup> The new process waits for <code>socket_ready</code> before it reads, so no data arrives at the wrong process.</p>
+
+<h3>2. Read one line at a time</h3>
+<pre>handle_info({tcp, Socket, Line}, State = #{socket := Socket}) -&gt;
+    NewState = command(string:trim(Line), State),
+    read_one_more(Socket),
+    {noreply, NewState};
+handle_info({tcp_closed, Socket}, State = #{socket := Socket}) -&gt;
+    {stop, normal, State};</pre>
+<p>In <em>active</em> mode, data arrives as ordinary messages. With <code>{active, true}</code> there is “no flow control; a fast sender can easily overflow the receiver”. With <code>{active, once}</code>, one message arrives and then nothing until you ask again.<sup class="cite"><a href="https://www.erlang.org/doc/apps/kernel/inet.html">[2]</a></sup> <code>read_one_more</code> does the asking, so a client can only go as fast as its process.</p>
+
+<h3>3. Don't restart a dead connection</h3>
+<p>Each <code>chat_conn</code> is <code>temporary</code>. Its socket has gone, so a restarted process would have nobody to talk to. The <em>client</em> reconnects, and gets a new process.</p>
+
+<h3>4. Route, or store</h3>
+<pre>handle_call({send, From, To, Text}, _From, State) -&gt;
+    #{online := Online, waiting := Waiting} = State,
+    case Online of
+        #{To := Pid} -&gt;
+            chat_conn:deliver(Pid, From, Text),
+            {reply, sent, State};
+        #{} -&gt;
+            Saved = maps:get(To, Waiting, []),
+            NewWaiting = Waiting#{To =&gt; [{From, Text} | Saved]},
+            {reply, stored, State#{waiting := NewWaiting}}</pre>
+<p>At login the router also <em>monitors</em> the connection. However that process ends, a <code>'DOWN'</code> message arrives and the name is freed. No connection has to remember to log out.</p>
+
+<h3>5. Order the tree by who depends on whom</h3>
+<p>Connections are known to the router, so if the router dies they must go too and log in again. The listener depends on both, and nothing depends on the listener. Hence router, connections, listener, under <code>rest_for_one</code>.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>erlang/</code>, in terminal 1:
+<pre>mkdir -p tmp/0004
+cp exercises/0004_connections/*.erl tmp/0004/
+cd tmp/0004
+erl</pre>
+<pre>[c(M) || M &lt;- [chat_router, chat_conn, chat_conn_sup,
+               chat_listener, chat_sup]].
+chat_sup:start_link(5222).</pre>
+  If it says <code>eaddrinuse</code>, something else has that port: pick another number.</li>
+  <li>In terminal 2, be Ada, and write to Bob, who isn't here yet:
+<pre>nc 127.0.0.1 5222
+LOGIN ada
+SEND bob are you there?</pre>
+  The server answers <code>stored</code>. In terminal 3, run the same <code>nc</code>, then <code>LOGIN bob</code>. The message is waiting: <code>FROM ada: are you there?</code>. Reply with <code>SEND ada hi</code>, and Ada sees it at once.</li>
+  <li>Kill Bob's process from the Erlang shell:
+<pre>chat_router:online().
+exit(maps:get(&lt;&lt;"bob"&gt;&gt;, chat_router:online()), kill).
+chat_router:online().</pre>
+  Bob is disconnected, and Ada notices nothing. If she writes to Bob now, she gets <code>stored</code>. Reconnect as Bob to collect it.</li>
+  <li><strong>Break it on purpose.</strong> For each kill, predict who gets disconnected:
+<pre>[L] = [P || {listener, P, _, _}
+            &lt;- supervisor:which_children(chat_sup)].
+exit(L, kill).
+exit(whereis(chat_router), kill).</pre>
+  Killing the listener disconnects nobody, and new clients can still connect, because it was restarted. Killing the router disconnects everyone, and stored messages are lost. Both can log in again straight away.</li>
+  <li><strong>Your turn:</strong> in your scratch copy of <code>chat_conn.erl</code>, add a <code>WHO</code> command that lists who is online, for logged-in users only. <code>maps:keys(chat_router:online())</code> gives the names, and <code>lists:join(" ", Names)</code> puts spaces between them. It needs to go above the catch-all <code>command(_Line, ...)</code>. Think back to lesson 0001 for why.</li>
+</ol>
+
+<div class="note"><strong>Why <code>{backlog, 1024}</code>?</strong> The backlog is the queue of clients waiting to be accepted, and its default is 5.<sup class="cite"><a href="https://www.erlang.org/doc/apps/kernel/gen_tcp.html">[1]</a></sup> In testing with that default, a burst of fast clients filled the queue, and about one connection in seven took a full second. With 1024, thousands connected in a few seconds.</div>
+
+<div class="warn"><strong>A teaching model, not a chat product.</strong> There are no passwords and no encryption, so it listens only on your own machine. Stored messages live in the router's memory. <code>sent</code> means “handed to Bob's process”, not “Bob has read it”: if the connection drops at that moment, the message is lost. WhatsApp kept messages queued until the client had accepted them.<sup class="cite"><a href="https://highscalability.com/the-whatsapp-architecture-facebook-bought-for-19-billion/">[3]</a></sup></div>
+
+<h2>From this to WhatsApp</h2>
+<ul>
+  <li>The article gives its 2 billion users without a source. WhatsApp itself announced “more than two billion users” in February 2020.<sup class="cite"><a href="https://blog.whatsapp.com/two-billion-users-connecting-the-world-privately/?lang=en">[4]</a></sup></li>
+  <li>“One process per connection” matches the 2014 write-up, which reports a peak of 2.8 million connections on one server.<sup class="cite"><a href="https://highscalability.com/the-whatsapp-architecture-facebook-bought-for-19-billion/">[3]</a></sup></li>
+  <li>It wasn't free. WhatsApp's own 2012 talk describes going from 200,000 to 2 million connections per server as a series of fixes for <em>contention</em>, meaning many processes queueing for one thing.<sup class="cite"><a href="https://www.erlang-factory.com/upload/presentations/558/efsf2012-whatsapp-scaling.pdf">[5]</a></sup> Your single <code>chat_router</code> is exactly that kind of place: every login and message goes through it.</li>
+</ul>
+
+<div class="win"><strong>Your win:</strong> you can run a server with one process per connection, and predict who is affected when any part of it dies.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The socket died with the process, so there is nothing to restart it with. The client opens a new connection.">
+    <legend>1. Why is each <code>chat_conn</code> a <code>temporary</code> child?</legend>
+    <label><input type="radio" name="q1" value="a"> Temporary processes use less memory</label>
+    <label><input type="radio" name="q1" value="b"> Its socket can't be restarted</label>
+    <label><input type="radio" name="q1" value="c"> The router restarts it instead</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="One line arrives, then nothing more until the process asks again. The rest waits in the network buffers.">
+    <legend>2. A client sends far faster than its process can handle. What protects the mailbox?</legend>
+    <label><input type="radio" name="q2" value="a"> Reading with active once mode</label>
+    <label><input type="radio" name="q2" value="b"> A bigger backlog for listening</label>
+    <label><input type="radio" name="q2" value="c"> The supervisor's restart intensity limit</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Under rest_for_one only the children started after the listener restart with it, and there are none.">
+    <legend>3. The listener crashes while Ada and Bob are chatting. What do they notice?</legend>
+    <label><input type="radio" name="q3" value="a"> Both are disconnected immediately</label>
+    <label><input type="radio" name="q3" value="b"> Messages are stored temporarily</label>
+    <label><input type="radio" name="q3" value="c"> Nothing changes for them</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.erlang.org/doc/apps/kernel/gen_tcp.html">the <code>gen_tcp</code> documentation</a>. Read the examples, and find the one that uses <code>{active, once}</code>. For the scaling story, see <a href="https://www.erlang-factory.com/upload/presentations/558/efsf2012-whatsapp-scaling.pdf">WhatsApp's 2012 slides</a>.</p>
+<p>Keep the <a href="../reference/erlang-otp.html">Erlang and OTP cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I split the router so it isn't a bottleneck?”, or “how would Ada and Bob chat if they were connected to two different Erlang nodes?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0003-let-a-supervisor-restart-it.html">Previous: 0003</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../README.md">Course home</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ Each folder is a course: the code written while learning something, wrapped in s
 
 | Group | Courses |
 |---|---|
-| Languages | [Ruby](ruby/README.md) · [Go](golang/README.md) · [Rust](rust/README.md) · [TypeScript](typescript/README.md) · [Clojure](clojure/README.md) |
+| Languages | [Ruby](ruby/README.md) · [Go](golang/README.md) · [Rust](rust/README.md) · [TypeScript](typescript/README.md) · [Clojure](clojure/README.md) · [Erlang](erlang/README.md) |
 | Puzzles | [Advent of Code 2025, in Rust](aoc25/README.md) |
 | Hardware | [Pico (MicroPython)](Raspberry-pi/pico/README.md) · [Flipper Zero (JS)](flipper/README.md) · [the hardware track](hardware-lessons.html) |
 | Infrastructure | [Ansible](ansible/README.md) · [NomadOS](nomados/README.md) · [Project N.O.M.A.D.](project-nomad/README.md) · [MongoDB](mongodb/README.md) |

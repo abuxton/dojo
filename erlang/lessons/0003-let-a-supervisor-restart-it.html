@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Let a supervisor restart it</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Erlang · Lesson 0003 · about 15 minutes</div>
+  <h1>Let a supervisor restart it</h1>
+  <p class="lede">Put a process under a supervisor, crash it, and choose what gets restarted and when to give up.</p>
+</header>
+
+<p><strong>Mission link:</strong> in the last lesson a crashed inbox stayed dead and nobody noticed. The article gives “let it crash” as part of how WhatsApp stays up. This lesson is what that phrase means in code: a worker doesn't try to survive every error, because another process is watching.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0002-one-process-one-mailbox.html">Lesson 0002</a>.)</p>
+<ol>
+  <li>What's the difference between a link and a monitor?</li>
+  <li>Where does a process keep its state?</li>
+  <li>What does a linked process that traps exits get when the other one dies?</li>
+</ol>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0003_supervisor/inbox_sup.erl"><code>inbox_sup.erl</code></a>, a supervisor, and <a href="../exercises/0003_supervisor/inbox_server.erl"><code>inbox_server.erl</code></a>, the inbox it looks after, both in <code>exercises/0003_supervisor/</code>.</p>
+<pre>init([]) -&gt;
+    Flags = #{strategy =&gt; one_for_one,
+              intensity =&gt; 3,   % more than 3 restarts...
+              period =&gt; 10},    % ...within 10 seconds: give up
+    {ok, {Flags, [inbox(ada), inbox(bob)]}}.
+
+inbox(User) -&gt;
+    #{id =&gt; User,
+      start =&gt; {inbox_server, start_link, [User]},
+      restart =&gt; permanent}.</pre>
+
+<h2>The idea</h2>
+<h3>First, the worker becomes a <code>gen_server</code></h3>
+<p>Your <code>loop</code> from lesson 0002 is a pattern everyone needs, so OTP, the library that ships with Erlang, provides it. A <em>behaviour</em> splits a process into a generic part, which OTP wrote, and a specific part, which you write as callbacks.<sup class="cite"><a href="https://www.erlang.org/doc/system/design_principles.html">[1]</a></sup></p>
+<table>
+  <tr><th>By hand, in lesson 0002</th><th>With <code>gen_server</code></th></tr>
+  <tr><td><code>spawn(...)</code></td><td><code>gen_server:start_link</code>, which calls your <code>init</code></td></tr>
+  <tr><td><code>Pid ! ...</code>, no answer</td><td><code>gen_server:cast</code>, handled by <code>handle_cast</code></td></tr>
+  <tr><td><code>Pid ! ...</code>, then <code>receive</code></td><td><code>gen_server:call</code>, handled by <code>handle_call</code></td></tr>
+  <tr><td><code>loop(User, NewState)</code></td><td>return <code>{noreply, NewState}</code> or <code>{reply, Answer, NewState}</code></td></tr>
+  <tr><td>any other message</td><td><code>handle_info</code></td></tr>
+</table>
+
+<h3>The supervisor</h3>
+<p>“A supervisor is responsible for starting, stopping, and monitoring its child processes.”<sup class="cite"><a href="https://www.erlang.org/doc/system/sup_princ.html">[2]</a></sup> You write no restart code. You return two things from <code>init</code>: flags for the supervisor, and a list of <em>child specifications</em>.</p>
+
+<h3>Decision 1: who else restarts?</h3>
+<table>
+  <tr><th>Strategy</th><th>When one child dies</th><th>Choose it when</th></tr>
+  <tr><td><code>one_for_one</code></td><td>only that one restarts</td><td>children are independent</td></tr>
+  <tr><td><code>one_for_all</code></td><td>all of them restart</td><td>none can work without the others</td></tr>
+  <tr><td><code>rest_for_one</code></td><td>it and those started <em>after</em> it restart</td><td>later ones depend on earlier ones</td></tr>
+  <tr><td><code>simple_one_for_one</code></td><td>only that one, if at all</td><td>there are many copies, added while running</td></tr>
+</table>
+<p>The behaviour is from the OTP docs,<sup class="cite"><a href="https://www.erlang.org/doc/system/sup_princ.html">[2]</a></sup> and the advice follows Learn You Some Erlang.<sup class="cite"><a href="https://learnyousomeerlang.com/supervisors">[3]</a></sup></p>
+
+<h3>Decision 2: restart this child at all?</h3>
+<p><code>permanent</code> children always restart, <code>temporary</code> ones never do, and <code>transient</code> ones restart only after an abnormal exit.<sup class="cite"><a href="https://www.erlang.org/doc/system/sup_princ.html">[2]</a></sup></p>
+
+<h3>Decision 3: when to give up?</h3>
+<p>If more than <code>intensity</code> restarts happen within <code>period</code> seconds, the supervisor stops its children and then itself.<sup class="cite"><a href="https://www.erlang.org/doc/system/sup_princ.html">[2]</a></sup> That passes the problem up to <em>its</em> supervisor, which may have a wider fix. The defaults are 1 and 5.<sup class="cite"><a href="https://www.erlang.org/doc/apps/stdlib/supervisor.html">[4]</a></sup> Supervisors watching supervisors form a <em>supervision tree</em>.<sup class="cite"><a href="https://www.erlang.org/doc/system/design_principles.html">[1]</a></sup></p>
+
+<div class="warn"><strong>A restart is not a recovery.</strong> The new process begins again from <code>init</code>, with empty state. Ada's unread messages are gone. Anything that must survive a crash has to live somewhere else: in another process, or on disk.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>erlang/</code>:
+<pre>mkdir -p tmp/0003
+cp exercises/0003_supervisor/*.erl tmp/0003/
+cd tmp/0003
+erl</pre></li>
+  <li>Start the tree, and give each inbox a message:
+<pre>c(inbox_server), c(inbox_sup).
+inbox_sup:start_link().
+inbox_server:deliver(ada, "bob", "hi").
+inbox_server:deliver(bob, "ada", "yo").</pre></li>
+  <li>Crash Ada, wait for the reports, then ask both inboxes:
+<pre>inbox_server:crash(ada).</pre>
+<pre>inbox_server:read(ada).
+inbox_server:read(bob).</pre>
+  Among the crash reports, find <code>ada starting as</code> with a new pid. Ada answers <code>[]</code>: alive, but empty. Bob still has <code>[{"ada","yo"}]</code>. You called both by <em>name</em>, so the new pid didn't matter.</li>
+  <li><strong>Break it on purpose.</strong> The limit is 3 restarts in 10 seconds. Predict what a fourth crash does, then:
+<pre>[begin exit(whereis(ada), kill), timer:sleep(100) end
+ || _ &lt;- [1,2,3,4]].
+whereis(inbox_sup).
+whereis(bob).</pre>
+  Look for <code>reached_max_restart_intensity</code>. The supervisor is gone, and so is Bob, who did nothing wrong. Your shell started the supervisor and is linked to it, so it goes too: <code>exception exit: shutdown</code>.</li>
+  <li><strong>Your turn,</strong> in your scratch copy of <code>inbox_sup.erl</code>:
+    <ul>
+      <li>Change the strategy to <code>one_for_all</code>. Predict what <code>inbox_server:read(bob)</code> returns after Ada crashes, then check.</li>
+      <li>Go back to <code>one_for_one</code> and add a third inbox, <code>cat</code>, with <code>restart =&gt; temporary</code>. Crash it. <code>whereis(cat)</code> should be <code>undefined</code>, and <code>supervisor:which_children(inbox_sup)</code> should no longer list it.</li>
+    </ul></li>
+</ol>
+
+<div class="note"><strong>Typing in the shell can stop your tree.</strong> Any error you make in the shell ends the shell process, and the linked supervisor goes with it. If names suddenly become <code>undefined</code>, run <code>inbox_sup:start_link().</code> again. In a real system an OTP <em>application</em> starts the top supervisor, not a shell.</div>
+
+<div class="win"><strong>Your win:</strong> you can put a process under a supervisor, and defend your choice of strategy, restart type and limit.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The new process starts from init with an empty list. The supervisor restarts processes, not their state.">
+    <legend>1. Ada's inbox crashes and is restarted. What about her unread messages?</legend>
+    <label><input type="radio" name="q1" value="a"> The supervisor restores them automatically</label>
+    <label><input type="radio" name="q1" value="b"> They are gone for good</label>
+    <label><input type="radio" name="q1" value="c"> They wait in Bob's inbox</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The one that died, and everything started after it. A was started before B, so it is left alone.">
+    <legend>2. A, B and C start in that order under <code>rest_for_one</code>. B dies. What restarts?</legend>
+    <label><input type="radio" name="q2" value="a"> B, and nothing else</label>
+    <label><input type="radio" name="q2" value="b"> A, B and C</label>
+    <label><input type="radio" name="q2" value="c"> B, and also C</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Endless restarts hide a fault that restarting cannot fix. Giving up passes it to the level above.">
+    <legend>3. Why should a supervisor ever give up?</legend>
+    <label><input type="radio" name="q3" value="a"> Restarting clearly isn't fixing it</label>
+    <label><input type="radio" name="q3" value="b"> Restarting always uses more memory</label>
+    <label><input type="radio" name="q3" value="c"> Erlang limits restarts per process</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.erlang.org/doc/system/sup_princ.html">OTP Design Principles: Supervisor Behaviour</a>. Read the part on tuning restart intensity: it explains how the limits multiply when supervisors are nested.</p>
+<p>Keep the <a href="../reference/erlang-otp.html">Erlang and OTP cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “which errors should I handle in the worker, and which should I let crash?”, or “how would I keep Ada's messages through a restart?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="0002-one-process-one-mailbox.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-one-process-per-connection.html">Next: 0004 One process per connection</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
