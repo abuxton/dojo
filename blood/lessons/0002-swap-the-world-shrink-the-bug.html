@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Swap the world, then shrink the bug</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Lesson 0002 · about 15 minutes</div>
+  <h1>Swap the world, then shrink the bug</h1>
+  <p class="lede">Test file-reading code without a file, then let the test runner find the smallest input that breaks it.</p>
+</header>
+
+<p><strong>Mission link:</strong> declaring effects is only paperwork unless it buys something. This lesson is what it buys, and it's the most practical part of the case for taking Blood seriously.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-read-what-a-function-can-touch.html">Lesson 0001</a>.)</p>
+<ol>
+  <li>Where does a function say that it reads files?</li>
+  <li>What's the difference between <code>?</code> and <code>??</code>?</li>
+  <li>What did <code>cached=2</code> mean?</li>
+</ol>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0002_services/main.blood"><code>exercises/0002_services/main.blood</code></a>. It reads <a href="../exercises/0002_services/app.log"><code>app.log</code></a> and reports the share of lines that are errors. <strong>It has a bug, left in on purpose.</strong></p>
+<pre>pub fn shares(errors: u64, total: u64) -&gt; (u64, u64) {
+    if total == 0 { return (0, 100) }
+    let bad = errors * 100 / total
+    let good = (total - errors) * 100 / total
+    (bad, good)
+}</pre>
+
+<h2>The idea</h2>
+<h3>Swap the world</h3>
+<p><code>report</code> says <code>needs { std.sys.Fs }</code>. It asks for <em>a</em> file system, not for the real one. A test can supply another with <code>provide</code>. <code>std.sys.MemFs</code> is one that exists only in memory.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">[1]</a></sup></p>
+<pre>test "reports on a file that exists only in memory" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("app.log", "a ERROR x\nb INFO y\n")?
+        assert report("app.log")? == "50% errors, 50% fine\n"
+    }
+}</pre>
+<p>There's no mocking library, no temporary folder, and no change to <code>report</code>. In Blood's terms, the thing asked for is a <em>service</em> and each implementation is a <em>layer</em>.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">[2]</a></sup></p>
+
+<h3>State a rule, not an example</h3>
+<p>That test passes, and the bug is still there. An example only checks the numbers you thought of. A <em>property test</em> states something that should always be true, and the runner picks the numbers:</p>
+<pre>test "the two shares add up to 100" (seed: u64, mut random: std.Tape) {
+    let total = random.pick(1000) + 1
+    let errors = random.pick(total + 1)
+    let s = shares(errors, total)
+    assert s.0 + s.1 == 100
+}</pre>
+<p>It runs with eight seeds, 0 to 7. When one fails, the runner <em>shrinks</em> the input: it looks for a smaller one that still fails.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">[1]</a></sup></p>
+
+<div class="note"><strong>Is this new?</strong> Again, no. Property testing with shrinking is old, and most languages have a library for it. In Blood it's part of the test runner, so there's nothing to add.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>blood/</code>:
+<pre>cp -r exercises/0002_services tmp/0002
+cd tmp/0002
+blood run</pre>
+  It prints <code>33% errors, 66% fine</code>. Where did the other 1% go?</li>
+  <li>Run <code>blood test</code>. In the output, find:
+<pre>fail cases=1 seed=0: assertion_failed: 99 != 100
+...
+shrink: 42/192 probes
+...
+local2 = 536
+local3 = 111</pre>
+  Seed 0 picked 111 errors in 536 lines. The runner then looked for something simpler.</li>
+  <li>Copy the <code>blood test --replay ...</code> line it printed, and run it. That's the small case: <code>local2 = 3</code> and <code>local3 = 1</code>. One error in three lines, which you can check by hand: 33 + 66 = 99. Each share is rounded down separately.</li>
+  <li><strong>Fix it.</strong> In <code>shares</code>, work out <code>good</code> as <code>100 - bad</code>. Run <code>blood test</code>: it should say <code>pass cases=8</code>. <code>blood run</code> now says <code>33% errors, 67% fine</code>.</li>
+  <li><strong>Break it on purpose.</strong> As the first line of <code>count</code>, add:
+<pre>let _ = std.sys.Fs.read_text("secrets.txt") ?? ""</pre>
+  Predict, then <code>blood check</code>. A function that says it only counts can't quietly read a file. Take the line out.</li>
+  <li><strong>Your turn:</strong> add a test for an empty <code>app.log</code>, using <code>MemFs</code>. What should it report?</li>
+</ol>
+
+<div class="warn"><strong>What this doesn't prove.</strong> Eight seeds isn't every input. A passing property test means “no counterexample found”, not “correct”.</div>
+
+<div class="win"><strong>Your win:</strong> you can test code that touches the world without touching it, and turn a random failure into one you can do in your head.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="needs { std.sys.Fs } names a service. provide decides which implementation answers.">
+    <legend>1. Why can the test use a fake file system without changing <code>report</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> The compiler deletes real files</label>
+    <label><input type="radio" name="q1" value="b"> The test edits its source</label>
+    <label><input type="radio" name="q1" value="c"> It asks for any implementation</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="1 of 3 can be checked by hand, and the cause, rounding down twice, is obvious.">
+    <legend>2. The runner reduced 111 of 536 to 1 of 3. Why bother?</legend>
+    <label><input type="radio" name="q2" value="a"> Small failures are easier understood</label>
+    <label><input type="radio" name="q2" value="b"> Small inputs run much faster</label>
+    <label><input type="radio" name="q2" value="c"> Large inputs can't be saved</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="It is evidence, not a proof. Only the generated inputs were tried.">
+    <legend>3. Your property passes for all eight seeds. What have you shown?</legend>
+    <label><input type="radio" name="q3" value="a"> The function is entirely correct</label>
+    <label><input type="radio" name="q3" value="b"> No tried input broke it</label>
+    <label><input type="radio" name="q3" value="c"> Every possible input was tried</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">Blood's testing guide</a>. Read “Tests and assertions” and “Test layers”.</p>
+<p>For someone else's experience, <a href="https://heera.it/blood-new-programming-language">this first look</a> finds the same kind of bug, lost cents in a bill splitter, in the same way.</p>
+<p>Keep the <a href="../reference/blood-basics.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how would I do this in Rust, with <code>proptest</code> and a trait?”, or “what makes a good property?”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">Blood guide: testing</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">Blood guide: effects</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0001-read-what-a-function-can-touch.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-borrow-without-lifetimes.html">Next: 0003 Borrow without writing lifetimes</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+namespace tally
+
+@derive(Copy)
+pub enum Level { Error, Warn, Other }
+
+// "2026-12-29 ERROR disk full": the level is the second word.
+pub fn level_of(line: str) -> Level {
+    if line.contains(" ERROR ") { return .Error }
+    if line.contains(" WARN ") { .Warn } else { .Other }
+}
+
+pub fn count_errors(log: str) -> u64 {
+    let n: u64 = 0
+    for line in log.lines() {
+        match level_of(line) {
+            .Error => n += 1,
+            .Warn | .Other => {},
+        }
+    }
+    n
+}
+
+pub fn sample() -> str {
+    "2026-12-29 INFO started\n2026-12-29 ERROR disk full\n2026-12-29 WARN slow\n2026-12-29 ERROR timeout\n"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("errors: ${count_errors(sample())}\n")?
+}
+
+test "counts only error lines" {
+    assert count_errors(sample()) == 2
+}
+
+test "an empty log has no errors" {
+    assert count_errors("") == 0
+}

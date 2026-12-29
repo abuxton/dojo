@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Measure the hype</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Lesson 0004 · about 15 minutes</div>
+  <h1>Measure the hype</h1>
+  <p class="lede">Take a speed claim, test it on your own machine, and say what the result does and doesn’t show.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is where you answer your question. Blood's tagline is “a stupidly fast language for building anything”.<sup class="cite"><a href="https://github.com/anomalyco/blood">[1]</a></sup> That's a slogan. Underneath are claims you can test.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0003-borrow-without-lifetimes.html">Lesson 0003</a>.)</p>
+<ol>
+  <li>What are the three ways to pass a value, and which is the default?</li>
+  <li>What do Blood's authors say about the ownership checker?</li>
+  <li>From lesson 0002: what does a passing property test show?</li>
+</ol>
+
+<h2>The code</h2>
+<p><a href="../exercises/0004_measure/measure.py"><code>exercises/0004_measure/measure.py</code></a> generates the same program in Blood and in Rust, thousands of small functions. It then changes one function at a time and times how long each tool takes to respond.</p>
+<pre>jobs = {
+    "blood check": (["blood", "check"], b),
+    "cargo check": (["cargo", "check", "--offline"], r),
+    "blood build --dev": (["blood", "build", "--dev", "-o", "out"], b),
+    "cargo build": (["cargo", "build", "--offline"], r),
+}</pre>
+
+<h2>The idea</h2>
+<h3>“Fast” is at least three claims</h3>
+<table>
+  <tr><th>Claim</th><th>What it means</th><th>What to compare</th></tr>
+  <tr><td>Fast to check</td><td>“is my edit valid?” comes back quickly</td><td><code>blood check</code>, <code>cargo check</code></td></tr>
+  <tr><td>Fast to build</td><td>a program you can run comes back quickly</td><td><code>blood build --dev</code>, <code>cargo build</code></td></tr>
+  <tr><td>Fast to run</td><td>the finished program is quick</td><td>two programs that do the same job</td></tr>
+</table>
+<p>A language can win one and lose another. Anomaly's own benchmarks say Blood does: after a small edit in a very large program, checking is several times faster than Rust, while a development build takes about 9.5 seconds against Rust's 0.7.<sup class="cite"><a href="https://github.com/anomalyco/blood-benchmarks">[2]</a></sup> (Those figures were made with version 0.0.17.) Commenters on Hacker News spotted that too.<sup class="cite"><a href="https://news.ycombinator.com/item?id=51013015">[3]</a></sup></p>
+
+<h3>Why checking matters so much here</h3>
+<p>Blood's creator, Kit Langton, argues that with many coding agents at work, the queue is no longer writing code. It's tests, merges and compiling.<sup class="cite"><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">[4]</a></sup> That's the problem Blood is built around: check only what an edit affects, and skip tests that can't have changed.<sup class="cite"><a href="https://github.com/anomalyco/blood">[1]</a></sup></p>
+
+<h3>Four questions for any speed claim</h3>
+<ol>
+  <li><strong>Who measured?</strong> The seller, or someone else?</li>
+  <li><strong>Against what?</strong> The best rival, set up properly?</li>
+  <li><strong>Is it the language, or the design?</strong> A clever rewrite is often faster in any language.</li>
+  <li><strong>What did they leave out?</strong> Look for the row where they lose.</li>
+</ol>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li><strong>Predict first.</strong> For 20,000 functions, which tool answers an edit soonest? Which is slowest? Write it down.</li>
+  <li>From <code>blood/</code>, with <code>cargo</code> and <code>blood</code> on your <code>PATH</code>:
+<pre>python3 exercises/0004_measure/measure.py 4000
+python3 exercises/0004_measure/measure.py 20000</pre>
+  The first takes about 12 seconds, the second about a minute.</li>
+  <li>Compare yours with this run, on a 4-core Linux machine, in seconds after one edit:
+<table>
+  <tr><th></th><th>1,000 functions</th><th>4,000</th><th>20,000</th></tr>
+  <tr><td><code>blood check</code></td><td>0.03</td><td>0.03</td><td>0.04</td></tr>
+  <tr><td><code>cargo check</code></td><td>0.10</td><td>0.31</td><td>1.53</td></tr>
+  <tr><td><code>blood build --dev</code></td><td>0.32</td><td>0.58</td><td>2.32</td></tr>
+  <tr><td><code>cargo build</code></td><td>0.19</td><td>0.48</td><td>2.21</td></tr>
+</table>
+  The top row hardly moves as the program grows. That's the real achievement. The build rows are a different story: Blood has no lead there.</li>
+  <li><strong>Break it on purpose.</strong> Find a way this script is unfair. Two to start with: its functions are all simple arithmetic, and all in one Rust crate. Would splitting the crate help Rust?</li>
+  <li><strong>Your turn:</strong> open <a href="../reference/gimmick-or-serious.html">Gimmick or serious?</a> and disagree with at least one line of it. Then write your own verdict in three sentences: what Blood is, what it's good for today, and what would change your mind.</li>
+</ol>
+
+<h3>Three more results to weigh</h3>
+<ul>
+  <li><strong>The headline claim held up here.</strong> The README says a one-line change in Blood's own 3.6 million lines is checked in about 0.2 seconds.<sup class="cite"><a href="https://github.com/anomalyco/blood">[1]</a></sup> Repeated on that 4-core machine: 0.12 to 0.20 seconds. The first check took nearly five minutes.</li>
+  <li><strong>The search tool was faster here, but not everywhere.</strong> <code>bgrep</code>, written in Blood, took 19 ms on a 50 MB log against ripgrep's 37 ms, and 110 ms against 223 ms on 400 MB. Bitdoze, using an earlier version, found ripgrep 1.9 times <em>faster</em> at 50 MB, and <code>bgrep</code> 2 times faster at 472 MB.<sup class="cite"><a href="https://www.bitdoze.com/blood-programming-language/">[5]</a></sup> Same tools, different machines and versions.</li>
+  <li><strong>Language or design?</strong> Sulat took two fast data structures written in Blood and translated them back into Rust. One ran at about the same speed. The other was about 15% faster in Blood on one kind of key, and about 1.8 times slower on another.<sup class="cite"><a href="https://news.sulat.com/2026/12/23/blood-compiler/">[6]</a></sup> Much of the speed was in the design.</li>
+</ul>
+
+<div class="win"><strong>Your win:</strong> you've tested a language's main claim yourself, and you have a verdict you can defend.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="c" data-why="blood check went from 0.03 to 0.04 seconds as the program grew twenty times larger.">
+    <legend>1. In the table, what stays nearly flat as the program grows?</legend>
+    <label><input type="radio" name="q1" value="a"> Building with Blood</label>
+    <label><input type="radio" name="q1" value="b"> Checking with Rust</label>
+    <label><input type="radio" name="q1" value="c"> Checking with Blood</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The same design, translated into another language, may be just as fast.">
+    <legend>2. A Blood rewrite beats the original tool. What should you ask next?</legend>
+    <label><input type="radio" name="q2" value="a"> Would the design win anywhere?</label>
+    <label><input type="radio" name="q2" value="b"> Is the repository very popular?</label>
+    <label><input type="radio" name="q2" value="c"> Does the logo look serious?</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="The memory safety promise depends on the checker, and its authors say it has gaps.">
+    <legend>3. Which finding counts most <em>against</em> using Blood in production today?</legend>
+    <label><input type="radio" name="q3" value="a"> Its deliberately silly name</label>
+    <label><input type="radio" name="q3" value="b"> Known gaps in checking</label>
+    <label><input type="radio" name="q3" value="c"> Slightly slower development builds</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/anomalyco/blood-benchmarks">Anomaly's benchmark repository</a>. Look for the rows below 1.0, where Blood loses, and for the words “exploratory” and “provisional”.</p>
+<p>Then <a href="https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/">A Language For Nobody</a> by Armin Ronacher, for the bigger question: what happens to the people around a language when agents build it for agents?</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how does Blood avoid re-checking everything after an edit?”, or “argue the opposite of my verdict”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/anomalyco/blood">Blood: repository and README</a></li>
+  <li><a href="https://github.com/anomalyco/blood-benchmarks">Anomaly’s benchmark repository</a></li>
+  <li><a href="https://news.ycombinator.com/item?id=51013015">Hacker News: the release discussion</a></li>
+  <li><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">Sulat: Kit Langton interview summary</a></li>
+  <li><a href="https://www.bitdoze.com/blood-programming-language/">Bitdoze: a first hands-on look</a></li>
+  <li><a href="https://news.sulat.com/2026/12/23/blood-compiler/">Sulat: six AI models, benchmarks and games</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0003-borrow-without-lifetimes.html">Previous: 0003</a>
+  <a href="../../index.html">All courses</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

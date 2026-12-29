@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Read what a function can touch</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Lesson 0001 · about 15 minutes</div>
+  <h1>Read what a function can touch</h1>
+  <p class="lede">Run your first Blood program, and tell from a signature what a function touches and how it fails.</p>
+</header>
+
+<p><strong>Mission link:</strong> you asked whether Blood is a gimmick. A gimmick has nothing underneath, so start underneath. This lesson covers the idea that most sets Blood apart from Rust or Go: a function has to declare the outside things it uses.</p>
+
+<div class="warn"><strong>Pre-alpha.</strong> The README says Blood “will change a lot, with no backward compatibility before 1.0”, and not to use its cryptography or TLS in production.<sup class="cite"><a href="https://github.com/anomalyco/blood">[1]</a></sup> These lessons use version 0.0.26 exactly.</div>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0001_tally/main.blood"><code>exercises/0001_tally/main.blood</code></a>, which counts the errors in a small log.</p>
+<pre>@derive(Copy)
+pub enum Level { Error, Warn, Other }
+
+pub fn count_errors(log: str) -&gt; u64 {
+    let n: u64 = 0
+    for line in log.lines() {
+        match level_of(line) {
+            .Error =&gt; n += 1,
+            .Warn | .Other =&gt; {},
+        }
+    }
+    n
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("errors: ${count_errors(sample())}\n")?
+}</pre>
+
+<h2>The idea</h2>
+<h3>Syntax you can mostly guess</h3>
+<p>If you've read Rust, look for what's missing: no semicolons, no <code>mut</code> on <code>let</code>, no imports, and dots instead of <code>::</code>. The last expression is the result. <code>match</code> must cover every case.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/language.md">[2]</a></sup></p>
+
+<h3><code>needs</code>: what it touches</h3>
+<p>Outside things such as the terminal, the clock and the file system are <em>services</em>. A function that uses one lists it after <code>needs</code>.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">[3]</a></sup> So does every function that calls it, unless something in between supplies the service.</p>
+<p>Now read the signatures above. <code>main</code> can write to the terminal. <code>count_errors</code> lists nothing, so it can't read a file or open a connection. You know that without reading its body.</p>
+
+<h3><code>fails</code>: how it goes wrong</h3>
+<p><code>fails</code> lists the errors a function can raise. <code>?</code> passes an error up to the caller, and <code>??</code> replaces it with a default.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">[3]</a></sup> Some mistakes in the program itself, such as indexing past the end of a list, are different: they <em>trap</em>, which stops the program, and aren't listed.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/traps.md">[4]</a></sup></p>
+
+<div class="note"><strong>Is this new?</strong> No. Research languages have tracked effects in types for years, and Blood's creator spent years working on effect systems.<sup class="cite"><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">[5]</a></sup> What's unusual is putting it in a compiled language without a garbage collector, and giving it to everyone by default.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>Install Blood 0.0.26 with the steps in the <a href="../README.md">course README</a>. Then, from <code>blood/</code>:
+<pre>mkdir -p tmp
+cp -r exercises/0001_tally tmp/0001
+cd tmp/0001
+blood check
+blood test
+blood run</pre>
+  You should see <code>ok: check</code>, then <code>passed=2</code>, then <code>errors: 2</code>.</li>
+  <li>Run <code>blood test</code> again. This time it says <code>executed=0 passed=2 ... cached=2</code>. Nothing changed, so nothing ran.</li>
+  <li><strong>Break it on purpose.</strong> Delete <code>needs { std.sys.Stdio }</code> from <code>main</code>. Predict what happens, then run <code>blood check</code>:
+<pre>[check] rejected service_wiring: this call needs
+`std.sys.Stdio`, which the enclosing definition does not hold</pre>
+  Put it back.</li>
+  <li>Change <code>.Warn | .Other =&gt; {},</code> to <code>.Warn =&gt; {},</code> and check again. The error, <code>non_exhaustive_match</code>, names the case you forgot. Put it back.</li>
+  <li><strong>Your turn:</strong> add <code>count_warnings</code>, and a test that the sample log has one. Hint: <code>if level_of(line) is .Warn { ... }</code>. Aim for <code>passed=3</code>.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can run a Blood program, and say what a function touches from one line.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The file system is a service, so using it would have to appear in needs. It could still trap or be slow.">
+    <legend>1. A function has no <code>needs</code>. What do you know?</legend>
+    <label><input type="radio" name="q1" value="a"> It can never stop early</label>
+    <label><input type="radio" name="q1" value="b"> It can't read a file</label>
+    <label><input type="radio" name="q1" value="c"> It always runs very fast</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="? passes the error up. ?? is the one that replaces it with a default.">
+    <legend>2. What does <code>?</code> do with an error?</legend>
+    <label><input type="radio" name="q2" value="a"> Passes it to the caller</label>
+    <label><input type="radio" name="q2" value="b"> Replaces it with a default</label>
+    <label><input type="radio" name="q2" value="c"> Prints it and carries on</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Blood reuses the saved results: executed=0, cached=2.">
+    <legend>3. You run <code>blood test</code> twice without edits. What runs the second time?</legend>
+    <label><input type="radio" name="q3" value="a"> Every test, as before</label>
+    <label><input type="radio" name="q3" value="b"> Only the slowest test</label>
+    <label><input type="radio" name="q3" value="c"> None of the tests</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">Blood's effects guide</a>. Read “Signatures” and “Failures”. It's written as a dense reference card, so skim the rest.</p>
+<p>Keep the <a href="../reference/blood-basics.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how is <code>needs</code> different from passing a file system object as an argument?”, or “how does <code>fails</code> compare with Rust's <code>Result</code>?”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/anomalyco/blood">Blood: repository and README</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/language.md">Blood guide: language</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">Blood guide: effects</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/traps.md">Blood guide: traps and what’s missing</a></li>
+  <li><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">Sulat: Kit Langton interview summary</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="../../index.html">All courses</a>
+  <a href="0002-swap-the-world-shrink-the-bug.html">Next: 0002 Swap the world, then shrink the bug</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
