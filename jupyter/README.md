@@ -1,6 +1,6 @@
 # Jupyter Dojo: notebooks in a project
 
-One short lesson, so far, on [Jupyter](https://jupyter.org/) notebooks: what they are, and how to run one inside a Python project, using that project's packages and code. Why it exists: [MISSION.md](MISSION.md) (a **draft** to confirm).
+One short lesson, so far, on [Jupyter](https://jupyter.org/) notebooks: what they are, and how to run one inside a Python project, using that project's packages and code. Why it exists: [MISSION.md](MISSION.md).
 
 This course didn't start from existing code: the small project in [`exercises/`](exercises/) was written for the lesson. Every course in the repo is linked from the [Dojo board](../index.html).
 
@@ -46,7 +46,7 @@ Next up: moving code from a notebook into a tested module, then readable noteboo
 
 | Path | What |
 |---|---|
-| [`MISSION.md`](MISSION.md) | Why this course exists, and what success looks like (draft) |
+| [`MISSION.md`](MISSION.md) | Why this course exists, and what success looks like |
 | [`RESOURCES.md`](RESOURCES.md) | Trusted sources, and a community |
 | [`NOTES.md`](NOTES.md) | Teaching preferences, what was run |
 | [`reference/`](reference/) | A [cheat sheet and glossary](reference/jupyter-basics.html) |

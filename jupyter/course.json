@@ -3,7 +3,7 @@
   "subject": "Languages",
   "summary": "What a notebook is, and how to run one inside a Python project without it lying to you.",
   "mission": "Use a notebook to explore and explain a real project, with the project's own packages and code, and be able to trust what it shows.",
-  "mission_status": "draft",
+  "mission_status": "confirmed",
   "started": "2026-12",
   "readme": "README.md",
   "lessons": [

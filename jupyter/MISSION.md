@@ -1,6 +1,6 @@
 # Mission: Jupyter notebooks in a project
 
-> **Draft.** An agent inferred this from the request for the course (December 2026): "teach me about Jupiter notebooks and how they work with a project". Confirm or correct it.
+> **Confirmed** on the 30th of December 2026. An agent drafted it from the request for the course, and adam agreed the goal.
 
 ## Why
 Use a notebook to explore and explain a real project, with the project's own packages and code, and be able to trust what it shows.
