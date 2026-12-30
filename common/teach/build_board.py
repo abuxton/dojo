@@ -8,7 +8,9 @@ Every course folder holds a course.json manifest. This script:
   3. checks every relative link in course HTML and Markdown, and in the board,
   4. puts the blog's stylesheet, sidebar and breadcrumb into every lesson, reference sheet and
      track, between the "blog theme" comments (common/teach/assets/blog_theme.py makes them),
-  5. writes index.html at the repo root: one card per course, grouped by subject.
+  5. writes index.html at the repo root: one card per course, grouped by subject, with the
+     lesson sites in other repositories ("elsewhere" in board.json) among them. Every heading
+     has an id and a # link to itself.
 
 Usage, from anywhere in the repo:
 
@@ -31,6 +33,7 @@ import blog_theme  # noqa: E402
 KIT = "common/teach/assets"
 SKIP_DIRS = {".git", "node_modules", ".venv", "target", "tmp", "__pycache__", "dist"}
 COURSE_KEYS = {"title", "subject", "summary", "mission", "mission_status", "started", "lessons"}
+ELSEWHERE_KEYS = {"id", "title", "subject", "summary", "url", "repo", "started"}
 LESSON_KEYS = {"id", "title", "file", "summary"}
 LINK_RE = {
     ".html": re.compile(r'(?:href|src)="([^"]+)"'),
@@ -152,6 +155,38 @@ def anchor(course):
     return course["_dir"].replace("/", "-").lower()
 
 
+def heading_link(id, words):
+    """The # after a heading on the board, to copy a link to it from."""
+    return f' <a href="#{html.escape(id)}" aria-label="Link to {html.escape(words)}">#</a>'
+
+
+def leaves(words):
+    """A link that leaves the site opens in a new tab, as the blog menu's links do."""
+    return f' target="_blank" rel="noopener" aria-label="{html.escape(words)}, opens in a new tab"'
+
+
+def check_elsewhere(board, problems):
+    """The lesson sites in other repositories. Their addresses aren't fetched."""
+    for site in board.get("elsewhere", []):
+        name = f"board.json: elsewhere '{site.get('id', '?')}'"
+        if missing := ELSEWHERE_KEYS - site.keys():
+            problems.append(f"{name}: missing keys {sorted(missing)}")
+            continue
+        if site["subject"] not in board.get("groups", []):
+            problems.append(f"{name}: subject '{site['subject']}' is not in groups")
+        if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", site["started"]):
+            problems.append(f"{name}: started must be a year and month, such as 2026-12")
+        if site.setdefault("status", "live") not in blog_theme.STATUS:
+            problems.append(f"{name}: status must be one of {', '.join(blog_theme.STATUS)}")
+
+
+def check_ids(page, problems):
+    """Two headings with one id would make a link to the second land on the first."""
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    for twice in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"index.html: two headings have the id '{twice}'")
+
+
 def themed(text, rel, crumbs):
     """A page with the stylesheet in its head, and the sidebar and breadcrumb after <body>."""
     up = os.path.relpath(".", os.path.dirname(rel) or ".")
@@ -202,7 +237,10 @@ def render(board, courses):
     by_group = {}
     for c in courses:
         by_group.setdefault(c["subject"], []).append(c)
+    for site in board.get("elsewhere", []):
+        by_group.setdefault(site["subject"], []).append(site)
     order = board.get("groups", []) + sorted(g for g in by_group if g not in board.get("groups", []))
+    cards = {anchor(c) for c in courses}
     total = sum(len(c["lessons"]) for c in courses)
     parts = [f"""<!DOCTYPE html>
 <html lang="en-GB">
@@ -224,18 +262,26 @@ def render(board, courses):
 </header>
 """]
     if board.get("tracks"):
-        parts.append("<h2>Tracks</h2>\n<ul>\n")
+        parts.append(f'<h2 id="tracks">Tracks{heading_link("tracks", "Tracks")}</h2>\n<ul>\n')
         for t in board["tracks"]:
             parts.append(f'  <li><a href="{e(t["file"])}">{e(t["title"])}</a>: {e(t["summary"])}</li>\n')
         parts.append("</ul>\n")
     for group in order:
         if group not in by_group:
             continue
-        parts.append(f'<section class="board-group">\n<h2>{e(group)}</h2>\n<div class="cards">\n')
+        slug = group.lower().replace(" ", "-")
+        if slug in cards:       # the AI group and the ai/ course: the course's link was there first
+            slug += "-courses"
+        parts.append(f'<section class="board-group">\n<h2 id="{e(slug)}">{e(group)}{heading_link(slug, group)}</h2>\n<div class="cards">\n')
         for c in sorted(by_group[group], key=lambda c: c["title"].lower()):
+            if "url" in c:      # a lesson site in another repository
+                parts.append(f'<article class="card" id="{e(c["id"])}">\n  <h3><a href="{e(c["url"])}"{leaves(c["title"])}>{e(c["title"])}</a>{heading_link(c["id"], c["title"])}</h3>\n')
+                parts.append(f'  <p class="summary">{e(c["summary"])}</p>\n  <div class="meta">{blog_theme.month(c["started"])}')
+                parts.append(f'<a href="{e(c["repo"])}"{leaves("Code on GitHub")}>Code on GitHub</a></div>\n  {blog_theme.banner(c["status"])}\n</article>\n')
+                continue
             d = c["_dir"]
             readme = f'{d}/{c.get("readme", "README.md")}'
-            parts.append(f'<article class="card" id="{anchor(c)}">\n  <h3><a href="{e(readme)}">{e(c["title"])}</a></h3>\n')
+            parts.append(f'<article class="card" id="{anchor(c)}">\n  <h3><a href="{e(readme)}">{e(c["title"])}</a>{heading_link(anchor(c), c["title"])}</h3>\n')
             parts.append(f'  <p class="summary">{e(c["summary"])}</p>\n  <ol>\n')
             for l in c["lessons"]:
                 parts.append(f'    <li><a href="{e(d + "/" + l["file"])}">{e(l["title"])}</a></li>\n')
@@ -257,6 +303,13 @@ def render(board, courses):
     return "".join(parts)
 
 
+def report(problems):
+    print(f"✗ {len(problems)} problem(s):", file=sys.stderr)
+    for p in problems:
+        print(f"  - {p}", file=sys.stderr)
+    sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="check only; fail if a page is out of date")
@@ -271,6 +324,10 @@ def main():
         if c["subject"] not in board.get("groups", []):
             problems.append(f"{c['_dir']}/course.json: subject '{c['subject']}' is not in board.json groups")
 
+    check_elsewhere(board, problems)
+    if problems:
+        report(problems)
+
     files = [f for c in courses for f in course_files(c, root)]
     files += [os.path.join(root, t["file"]) for t in board.get("tracks", [])]
     check_links(files, root, problems)
@@ -279,6 +336,7 @@ def main():
     index = os.path.join(root, "index.html")
     pages = themed_pages(files, root, page_titles(board, courses), problems)
     pages[index] = render(board, courses)
+    check_ids(pages[index], problems)
     written = 0
     for path, text in pages.items():
         current = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -294,10 +352,7 @@ def main():
 
     lessons = sum(len(c["lessons"]) for c in courses)
     if problems:
-        print(f"✗ {len(problems)} problem(s):", file=sys.stderr)
-        for p in problems:
-            print(f"  - {p}", file=sys.stderr)
-        sys.exit(1)
+        report(problems)
     print(f"✓ {len(courses)} courses, {lessons} lessons, {len(files)} files checked" + ("" if args.check else f", {written} pages written"))
 
 

@@ -58,6 +58,10 @@ The Dojo is a learning repository. Each top-level folder (or `<subject>/<course>
 
 `subject` must be one of the `groups` in [`common/teach/board.json`](common/teach/board.json): Languages, Puzzles, Hardware, Infrastructure or AI. Add a group there first if a new course needs one. `code` lists the learning-code files a lesson wraps, relative to the course folder. Together, the lessons should cover every learning-code file in the course.
 
+### Lesson sites in other repositories
+
+`elsewhere` in [`common/teach/board.json`](common/teach/board.json) lists lesson sites that live in their own repository, such as `mc-loom-sim` and `pihut-advent`. Each gets a card in its `subject`, linked to the site's root index (`url`), and isn't counted in the board's courses and lessons. The checker doesn't fetch those addresses, so open them yourself. `id` is the card's anchor, as in `index.html#mc-loom-sim`.
+
 ## How a lesson is written
 
 Start from [`common/teach/templates/lesson.html`](common/teach/templates/lesson.html). The `teach` skill (`~/.agents/skills/teach/SKILL.md`) is the authority. In short:
