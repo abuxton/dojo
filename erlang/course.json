@@ -4,6 +4,7 @@
   "summary": "From pattern matching to a small supervised chat server with one process per connection, prompted by WhatsApp's architecture.",
   "mission": "Understand, by building a tiny one, why systems like WhatsApp's are written in Erlang: one cheap process per connection, and supervisors that restart what crashes.",
   "mission_status": "draft",
+  "started": "2026-12",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Match shapes, not steps", "file": "lessons/0001-match-shapes-not-steps.html",

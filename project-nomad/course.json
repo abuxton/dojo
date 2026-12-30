@@ -4,6 +4,7 @@
   "summary": "Read, configure, run and safely tear down a six-service Compose stack for an offline knowledge server.",
   "mission": "Run Project N.O.M.A.D. locally and understand its Compose file well enough to change, debug and tear it down safely.",
   "mission_status": "confirmed",
+  "started": "2026-03",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Read the Compose file", "file": "lessons/0001-read-the-compose-file.html",

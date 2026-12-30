@@ -4,6 +4,7 @@
   "summary": "A local MongoDB in Docker, driven from Node.js, mongosh, Compass, Python and Database Tools, then from an agent over MCP.",
   "mission": "Build confidence using MongoDB in local application projects, without a hosted service.",
   "mission_status": "confirmed",
+  "started": "2026-12",
   "readme": "README.md",
   "lessons": [
     {

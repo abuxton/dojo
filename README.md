@@ -20,6 +20,6 @@ Each folder is a course: the code written while learning something, wrapped in s
 [`AGENTS.md`](AGENTS.md) holds the conventions and step-by-step instructions for adding a lesson or a course, for people and coding agents alike. The board is generated, and the same script checks every course:
 
 ```bash
-python3 common/teach/build_board.py           # check every course, then rebuild index.html
+python3 common/teach/build_board.py           # check every course, then rebuild index.html and the blog's look
 python3 common/teach/build_board.py --check   # check only
 ```
