@@ -8,5 +8,25 @@
       "file": "hardware-lessons.html",
       "summary": "the two hardware courses, taking turns in a suggested order"
     }
+  ],
+  "elsewhere": [
+    {
+      "id": "mc-loom-sim",
+      "title": "A motorcycle wiring loom on the desk",
+      "subject": "Hardware",
+      "summary": "A motorcycle wiring loom modelled on an Arduino Mega, a day at a time, with a simulated Mega in every lesson.",
+      "url": "https://blog.abcdevelopment.co.uk/mc-loom-sim/",
+      "repo": "https://github.com/abuxton/mc-loom-sim",
+      "started": "2026-12"
+    },
+    {
+      "id": "pihut-advent",
+      "title": "Let it Glow: the Pi Hut advent calendar",
+      "subject": "Hardware",
+      "summary": "Twelve days of lights and inputs on a Raspberry Pi Pico, with a simulated Pico in every lesson.",
+      "url": "https://blog.abcdevelopment.co.uk/pihut-advent/",
+      "repo": "https://github.com/abuxton/pihut-advent",
+      "started": "2026-12"
+    }
   ]
 }
