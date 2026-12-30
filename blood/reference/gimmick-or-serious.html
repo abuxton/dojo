@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Gimmick or serious?</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Reference</div>
+  <h1>Gimmick or serious?</h1>
+  <p class="lede">The use case for Blood, and the evidence each way. As of the 29th of December 2026, version 0.0.26.</p>
+</header>
+
+<div class="win"><strong>Verdict: serious engineering in gimmicky packaging, and not ready to depend on.</strong> The compiler is real, and its central claim held up when tested here. What's unproven is everything a language needs after that: a sound safety checker, stability, and people outside Anomaly who rely on it.</div>
+
+<h2>What it is</h2>
+<ul>
+  <li><strong>Who:</strong> Anomaly, the company behind the OpenCode coding agent. Kit Langton created it.<sup class="cite"><a href="https://www.bitdoze.com/blood-programming-language/">[1]</a></sup></li>
+  <li><strong>What:</strong> “a general-purpose programming language” that compiles to native code and WebAssembly, with no garbage collector.<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup> Its level is nearer to Rust than to Python. It reads like a high-level language, but you still think about who owns memory.</li>
+  <li><strong>When:</strong> announced in November 2026,<sup class="cite"><a href="https://www.bitdoze.com/blood-programming-language/">[1]</a></sup> and the compiler was released on the 22nd of December.<sup class="cite"><a href="https://runtimewire.com/article/anomaly-blood-compiler-public-release">[3]</a></sup> It is a week old in public.</li>
+</ul>
+
+<h2>The use case</h2>
+<p>The problem Blood is built for is <strong>waiting</strong>. Langton's argument is that agents write code faster than the tools around them can check it, so tests, merges and compiling become the queue.<sup class="cite"><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">[4]</a></sup> Three design choices follow:</p>
+<table>
+  <tr><th>Choice</th><th>Why it helps an agent, or you</th><th>Tested here?</th></tr>
+  <tr><td>Check and test only what an edit affects<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup></td><td>an answer in a fraction of a second, even in a huge program</td><td>Yes. It works (<a href="../lessons/0004-measure-the-hype.html">lesson 0004</a>)</td></tr>
+  <tr><td>Functions declare what they touch<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">[5]</a></sup></td><td>a reviewer can see from the signature that code reads files; tests can swap them out</td><td>Yes. It works (<a href="../lessons/0002-swap-the-world-shrink-the-bug.html">lesson 0002</a>)</td></tr>
+  <tr><td>Memory safety without lifetimes<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[6]</a></sup></td><td>less to write and fewer rounds of fixing</td><td>Partly. It catches common mistakes, but has known gaps<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[7]</a></sup></td></tr>
+</table>
+
+<h2>Evidence that it's serious</h2>
+<ul>
+  <li><strong>It works.</strong> It installed first time, and the compiler, tests, linter and error messages all behaved, for every exercise in this course.</li>
+  <li><strong>It's written in itself.</strong> The compiler and standard library are Blood,<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup> and that code is large: about 1.9 million lines in <code>compiler/</code> and 550,000 in <code>std/</code>, tests included, counted here.</li>
+  <li><strong>The headline claim is true.</strong> A one-line change in Blood's own repository was checked in 0.12 to 0.20 seconds here. The README says about 0.2.<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup></li>
+  <li><strong>A company is betting on it.</strong> Langton said in November that he wants most of Anomaly's software rewritten in Blood within six months.<sup class="cite"><a href="https://www.it-connect.tech/opencode-creators-launch-blood-a-programming-language-for-the-ai-agent-era/">[8]</a></sup> That's an intention, not a result.</li>
+  <li><strong>They publish their weak spots.</strong> The security policy lists the checker's gaps,<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[7]</a></sup> and the benchmark repository shows rows where Blood loses.<sup class="cite"><a href="https://github.com/anomalyco/blood-benchmarks">[9]</a></sup> Gimmicks rarely do that.</li>
+</ul>
+
+<h2>Evidence for “gimmick”</h2>
+<ul>
+  <li><strong>The presentation.</strong> The name, and “a stupidly fast language for building anything”.<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup> Armin Ronacher, who created Flask, calls Anomaly's marketing strong and absurdist.<sup class="cite"><a href="https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/">[10]</a></sup> The first announcement came with speed claims and no compiler to check them with.<sup class="cite"><a href="https://news.ycombinator.com/item?id=50883381">[11]</a></sup></li>
+  <li><strong>The parts aren't new.</strong> Effects, property tests and ownership all existed before. What's new is the combination and the fast checking.</li>
+  <li><strong>Thin explanation.</strong> A common complaint on Hacker News is big claims with little technical account of how it works.<sup class="cite"><a href="https://news.ycombinator.com/item?id=51013015">[12]</a></sup></li>
+  <li><strong>Written largely by agents.</strong> Langton says of this way of working, “we don't read the code, we don't write the code, give or take”.<sup class="cite"><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">[4]</a></sup> The public history shows about 6,000 commits in its first week.<sup class="cite"><a href="https://github.com/anomalyco/blood/commits">[13]</a></sup> That's a great deal of code that few people have read closely.</li>
+  <li><strong>Even its creator isn't sure what to credit.</strong> He has said it's hard to separate what the language contributed from how much the AI models improved meanwhile.<sup class="cite"><a href="https://runtimewire.com/article/anomaly-blood-compiler-public-release">[3]</a></sup></li>
+</ul>
+
+<h2>What isn't ready</h2>
+<table>
+  <tr><th>Gap</th><th>Detail</th></tr>
+  <tr><td>Safety</td><td>The ownership checker “still accepts some unsafe programs”. Cryptography and TLS are unaudited.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[7]</a></sup></td></tr>
+  <tr><td>Stability</td><td>Eight releases in the first week, and no backward compatibility before 1.0.<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup> The notes for 0.0.26 list breaking changes in the language, the library and the tools.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/releases/v0.0.26.md">[14]</a></sup></td></tr>
+  <tr><td>Builds</td><td>In Anomaly's own large test, a development build after a small edit takes 9.5 seconds against Rust's 0.7, measured with version 0.0.17.<sup class="cite"><a href="https://github.com/anomalyco/blood-benchmarks">[9]</a></sup></td></tr>
+  <tr><td>Tools</td><td>There is no code formatter: <code>blood fmt</code> says “formatting is not implemented yet”. Windows is experimental.<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup></td></tr>
+  <tr><td>Community</td><td>About 3,400 open issues on the 29th of December.<sup class="cite"><a href="https://github.com/anomalyco/blood/issues">[15]</a></sup> They read bug reports but take no outside pull requests,<sup class="cite"><a href="https://github.com/anomalyco/blood">[2]</a></sup> so its future rests on one company.</td></tr>
+</table>
+
+<h2>So, should you use it?</h2>
+<table>
+  <tr><th>For</th><th>Today</th></tr>
+  <tr><td>Learning about effects and property tests</td><td><strong>Yes.</strong> The ideas carry over to other languages</td></tr>
+  <tr><td>A small command-line tool for yourself</td><td><strong>Yes,</strong> if you pin the version and don't mind rewriting it. Bitdoze reached the same view<sup class="cite"><a href="https://www.bitdoze.com/blood-programming-language/">[1]</a></sup></td></tr>
+  <tr><td>Trying out agent-written code with fast feedback</td><td><strong>Worth an experiment.</strong> This is what it's for</td></tr>
+  <tr><td>Anything on the internet, or holding other people's data</td><td><strong>No.</strong> The authors say so too<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[7]</a></sup></td></tr>
+  <tr><td>A team's main language</td><td><strong>No.</strong> Look again at 1.0</td></tr>
+</table>
+
+<h2>How sure is this?</h2>
+<p>Confident that it's real engineering, because the main claims were run here. Confident that it isn't production-ready, because its authors say so. <strong>Unsure whether it will last:</strong> a week is too short to tell, and stars and headlines aren't evidence of use.</p>
+<p>These would change the verdict:</p>
+<ul>
+  <li><strong>Towards serious:</strong> an independent check of the ownership rules; Anomaly shipping a main product in Blood; a team elsewhere using it in production; a release that doesn't break the last one.</li>
+  <li><strong>Towards gimmick:</strong> memory bugs in code the checker accepted, left unfixed; the six-month rewrite quietly dropped; the pace of work falling away once the attention does.</li>
+</ul>
+
+<div class="note"><strong>Not the only Blood.</strong> <a href="https://github.com/jkindrix/blood">jkindrix/blood</a> is a different, older systems language that also has effects, and <a href="https://esolangs.org/wiki/Blood">Blood32</a> is an esoteric one from 2021. This page is about Anomaly's.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://www.bitdoze.com/blood-programming-language/">Bitdoze: a first hands-on look</a></li>
+  <li><a href="https://github.com/anomalyco/blood">Blood: repository and README</a></li>
+  <li><a href="https://runtimewire.com/article/anomaly-blood-compiler-public-release">RuntimeWire: Anomaly opens Blood’s compiler</a></li>
+  <li><a href="https://news.sulat.com/2026/12/24/kit-langton-blood-interview/">Sulat: Kit Langton interview summary</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">Blood guide: effects</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">Blood: the ownership rules</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">Blood: security policy, what it does and doesn’t protect</a></li>
+  <li><a href="https://www.it-connect.tech/opencode-creators-launch-blood-a-programming-language-for-the-ai-agent-era/">IT-Connect: OpenCode creators launch Blood</a></li>
+  <li><a href="https://github.com/anomalyco/blood-benchmarks">Anomaly’s benchmark repository</a></li>
+  <li><a href="https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody/">Armin Ronacher: A Language For Nobody</a></li>
+  <li><a href="https://news.ycombinator.com/item?id=50883381">Hacker News: the first announcement</a></li>
+  <li><a href="https://news.ycombinator.com/item?id=51013015">Hacker News: the release discussion</a></li>
+  <li><a href="https://github.com/anomalyco/blood/commits">Blood’s commit history</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/releases/v0.0.26.md">Blood 0.0.26 release notes</a></li>
+  <li><a href="https://github.com/anomalyco/blood/issues">Blood’s issue tracker</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+<p><a href="../lessons/0001-read-what-a-function-can-touch.html">Start the lessons</a> · <a href="../../index.html">All courses</a></p>
+</main>
+
+</body>
+</html>

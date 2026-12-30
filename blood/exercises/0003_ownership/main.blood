@@ -1,0 +1,42 @@
+namespace names
+
+pub struct Names { vals: Vec<str> }
+
+// Reads: borrows the list and lends back a view of its first name.
+pub fn Names.first(n: Names) -> Option<view str> {
+    if n.vals.is_empty() { .None } else { .Some(n.vals[0]) }
+}
+
+// Changes: `mut` borrows the list and may write to it.
+pub fn Names.add(mut n: Names, name: str) -> () {
+    n.vals.push(name.clone())
+}
+
+// Takes over: after this call the caller no longer has a list.
+pub fn finish(move n: Names) -> u64 { n.vals.len() }
+
+// Lends the first name, or adds one and lends that. No lifetimes are written.
+pub fn Names.first_or_add(mut n: Names) -> view str {
+    if n.first() is .Some(v) { return v }
+    n.vals.push("nobody")
+    n.vals[0]
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let n = Names { vals: [] }
+    std.sys.Stdio.write_out("first: ${n.first_or_add()}\n")?
+    n.add("ada")
+    std.sys.Stdio.write_out("names: ${finish(move n)}\n")?
+}
+
+test "an empty list gets a name" {
+    let n = Names { vals: [] }
+    assert n.first_or_add() == "nobody"
+    assert n.vals.len() == 1
+}
+
+test "a list with names is left alone" {
+    let n = Names { vals: ["ada"] }
+    assert n.first_or_add() == "ada"
+    assert finish(move n) == 1
+}

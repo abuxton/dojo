@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Blood cheat sheet</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Reference</div>
+  <h1>Blood cheat sheet</h1>
+  <p class="lede">The four lessons on one sheet, plus a glossary. Version 0.0.26.</p>
+</header>
+
+<h2>Commands</h2>
+<table>
+  <tr><th>Type</th><th>Does</th></tr>
+  <tr><td><code>blood new NAME</code></td><td>make a project: <code>package.blood</code> and <code>main.blood</code></td></tr>
+  <tr><td><code>blood check</code></td><td>check types, effects and ownership, without building</td></tr>
+  <tr><td><code>blood test</code></td><td>run the tests that an edit could have affected</td></tr>
+  <tr><td><code>blood test -k TEXT</code></td><td>only tests whose name contains <code>TEXT</code></td></tr>
+  <tr><td><code>blood test --replay TOKEN</code></td><td>run one failing property case again</td></tr>
+  <tr><td><code>blood lint</code></td><td>look for style problems and dead code</td></tr>
+  <tr><td><code>blood run</code></td><td>build and run</td></tr>
+  <tr><td><code>blood build --dev -o OUT</code></td><td>quick, unoptimised build. Leave out <code>--dev</code> for a fast program</td></tr>
+  <tr><td><code>blood guide TOPIC</code></td><td>offline docs: <code>language</code>, <code>effects</code>, <code>ownership</code>, <code>testing</code>, <code>std</code></td></tr>
+</table>
+
+<h2>Language (lesson 0001)</h2>
+<pre>namespace shop                          // no imports, no semicolons
+
+@derive(Copy)
+pub enum Status { Open, Paid { at: u64 } }
+
+pub struct Line { sku: str, qty: u64 }
+
+pub fn Line.total(l: Line) -&gt; u64 { l.qty * 3 }     // call: line.total()
+
+let n: u64 = 0                          // can be changed; no `mut`
+if s is .Paid { at } { }                // test one case
+match s { .Open =&gt; 0, .Paid { at } =&gt; at }          // cover every case
+for line in text.lines() { }
+"total: ${line.total()}"                // text with a value in it</pre>
+<p>Source:<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/language.md">[1]</a></sup></p>
+
+<h2>Effects and failures (lessons 0001 and 0002)</h2>
+<table>
+  <tr><th>Write</th><th>Means</th></tr>
+  <tr><td><code>needs { std.sys.Fs }</code></td><td>this function uses the file system</td></tr>
+  <tr><td><code>fails { std.sys.IoError }</code></td><td>this function can raise that error</td></tr>
+  <tr><td><code>f()?</code></td><td>on an error, pass it to my caller</td></tr>
+  <tr><td><code>f() ?? value</code></td><td>on an error, use this instead</td></tr>
+  <tr><td><code>provide { std.sys.MemFs } { ... }</code></td><td>inside here, use this implementation</td></tr>
+</table>
+<p>Source:<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">[2]</a></sup></p>
+
+<h2>Tests (lesson 0002)</h2>
+<pre>test "an example" { assert add(2, 2) == 4 }
+
+test "a rule" (seed: u64, mut random: std.Tape) {
+    let n = random.pick(1000)           // 0 to 999
+    assert half(n) * 2 &lt;= n
+}</pre>
+<p>Source:<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">[3]</a></sup></p>
+
+<h2>Ownership (lesson 0003)</h2>
+<table>
+  <tr><th>Parameter</th><th>Means</th><th>At the call</th></tr>
+  <tr><td><code>x: T</code></td><td>borrow to read</td><td><code>f(x)</code></td></tr>
+  <tr><td><code>mut x: T</code></td><td>borrow to change</td><td><code>f(mut x)</code>, or <code>x.f()</code></td></tr>
+  <tr><td><code>move x: T</code></td><td>take over</td><td><code>f(move x)</code></td></tr>
+</table>
+<table>
+  <tr><th>Error</th><th>Means</th><th>Usual fix</th></tr>
+  <tr><td><code>service_wiring</code></td><td>uses something it doesn't declare</td><td>add it to <code>needs</code></td></tr>
+  <tr><td><code>non_exhaustive_match</code></td><td>a case is missing</td><td>add the arm it names</td></tr>
+  <tr><td><code>cannot_mutate_immutable_borrow</code></td><td>changing a parameter you only borrowed to read</td><td>declare it <code>mut</code></td></tr>
+  <tr><td><code>use_after_move</code></td><td>using a value you gave away</td><td><code>.clone()</code> it first, or use it earlier</td></tr>
+  <tr><td><code>live_view</code></td><td>changing something while a view of it is in use</td><td>finish with the view, or <code>.clone()</code> it</td></tr>
+  <tr><td><code>view_escapes</code></td><td>returning a view of something local</td><td>return an owned copy</td></tr>
+</table>
+<p>Sources:<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/ownership.md">[4]</a></sup><sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[5]</a></sup></p>
+<div class="warn">The ownership checker “still accepts some unsafe programs”.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[6]</a></sup></div>
+
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Effect</dt><dd>Something a function does besides returning a value, such as reading a file.</dd>
+  <dt>Layer</dt><dd>One implementation of a service.</dd>
+  <dt>Move</dt><dd>To hand a value over. The old name can't be used afterwards.</dd>
+  <dt>Owner</dt><dd>The one name responsible for freeing a value.</dd>
+  <dt>Property test</dt><dd>A test that states a rule, and is run on generated input.</dd>
+  <dt>Replay token</dt><dd>Text that reproduces one exact failing case.</dd>
+  <dt>Self-hosting</dt><dd>Of a compiler: written in the language it compiles.</dd>
+  <dt>Service</dt><dd>A named set of operations that a function can ask for with <code>needs</code>.</dd>
+  <dt>Shrinking</dt><dd>Looking for a smaller input that still fails.</dd>
+  <dt>Sound</dt><dd>Of a checker: everything it accepts really is safe. Blood's isn't there yet.</dd>
+  <dt>Trap</dt><dd>A stop caused by a mistake in the program, such as an index past the end. It isn't listed in <code>fails</code>.</dd>
+  <dt>View</dt><dd>A read-only borrow of someone else's data.</dd>
+</dl>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/language.md">Blood guide: language</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/effects.md">Blood guide: effects</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/testing.md">Blood guide: testing</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/ownership.md">Blood guide: ownership</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">Blood: the ownership rules</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">Blood: security policy, what it does and doesn’t protect</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Borrow without writing lifetimes</title>
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">Blood · Lesson 0003 · about 15 minutes</div>
+  <h1>Borrow without writing lifetimes</h1>
+  <p class="lede">Predict when Blood’s ownership checker will refuse your code, and know where it can’t be trusted yet.</p>
+</header>
+
+<p><strong>Mission link:</strong> memory safety with no garbage collector and no lifetime annotations is Blood's most ambitious claim. If it holds, that's serious work. If it doesn't, the speed isn't worth much.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0002-swap-the-world-shrink-the-bug.html">Lesson 0002</a>.)</p>
+<ol>
+  <li>What does <code>provide { std.sys.MemFs }</code> change, and what does it leave alone?</li>
+  <li>What does it mean to shrink a failure?</li>
+  <li>From lesson 0001: which part of a signature lists the ways it can fail?</li>
+</ol>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0003_ownership/main.blood"><code>exercises/0003_ownership/main.blood</code></a>, a list of names.</p>
+<pre>pub fn Names.first(n: Names) -&gt; Option&lt;view str&gt; { ... }
+pub fn Names.add(mut n: Names, name: str) -&gt; () { ... }
+pub fn finish(move n: Names) -&gt; u64 { n.vals.len() }</pre>
+
+<h2>The idea</h2>
+<h3>Three ways to pass a value</h3>
+<p>The rule is Rust's: one writer or many readers, and each value has one owner.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[1]</a></sup> The spelling is different, and borrowing is the default.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/ownership.md">[2]</a></sup></p>
+<table>
+  <tr><th>Blood</th><th>Means</th><th>Rust</th></tr>
+  <tr><td><code>n: Names</code></td><td>borrow it to read</td><td><code>n: &amp;Names</code></td></tr>
+  <tr><td><code>mut n: Names</code></td><td>borrow it to change</td><td><code>n: &amp;mut Names</code></td></tr>
+  <tr><td><code>move n: Names</code></td><td>take it over</td><td><code>n: Names</code></td></tr>
+</table>
+<p>A <em>view</em>, such as <code>view str</code>, is borrowed data. While you still use a view, you can't change what it points into. The loan ends at the view's last use.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/ownership.md">[2]</a></sup></p>
+
+<h3>Nobody writes a lifetime</h3>
+<p>For each function, the checker works out which places the result may point into, and checks callers against that.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[1]</a></sup> The price is stated on the same page: because this comes from the function's <em>body</em>, editing a body can make a caller fail. Rust avoids that by making you write it in the signature.</p>
+
+<h3>One case Rust refuses</h3>
+<pre>pub fn Names.first_or_add(mut n: Names) -&gt; view str {
+    if n.first() is .Some(v) { return v }
+    n.vals.push("nobody")
+    n.vals[0]
+}</pre>
+<p>Return the first name, or add one and return that. It's safe, because the <code>push</code> only happens when nothing was borrowed. Blood accepts it. The same function in Rust 1.100 gives <code>error[E0502]: cannot borrow `self.vals` as mutable</code>; both were run for this lesson. Blood's own rules page points out this pattern.<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[1]</a></sup></p>
+
+<div class="warn"><strong>The catch.</strong> Blood's security policy says: “the ownership checker is early pre-alpha and still accepts some unsafe programs.”<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">[3]</a></sup> So a refusal is useful, but an <code>ok: check</code> is not a guarantee. Accepting more than Rust is only an advantage if everything accepted is really safe, and nobody independent has shown that.</div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>blood/</code>:
+<pre>cp -r exercises/0003_ownership tmp/0003
+cd tmp/0003
+blood test
+blood run</pre>
+  It prints <code>first: nobody</code>, then <code>names: 2</code>.</li>
+  <li><strong>Break it: use it after giving it away.</strong> Add <code>n.add("bob")</code> as the last line of <code>main</code>. Predict, then <code>blood check</code>:
+<pre>[access] rejected use_after_move: use of moved value `n`</pre>
+  The message also shows where <code>n</code> went. Remove the line.</li>
+  <li><strong>Break it: change it while someone's looking.</strong> In <code>main</code>, replace the line <code>n.add("ada")</code> with:
+<pre>let first = n.vals[0]
+n.add("ada")
+std.sys.Stdio.write_out("still: $first\n")?</pre>
+  This is <code>live_view</code>: adding a name might move the list in memory, and <code>first</code> would point at nothing.</li>
+  <li>Fix it by copying: <code>let first = n.vals[0].clone()</code>. Then undo that and fix it another way, by moving the <code>write_out</code> line above <code>n.add</code>. The loan now ends before the change.</li>
+  <li><strong>Your turn:</strong> write <code>Names.last</code>, which returns <code>Option&lt;view str&gt;</code>, and a test for it. Then try to return a view of a string made <em>inside</em> a function, and read what <code>view_escapes</code> tells you.</li>
+</ol>
+
+<div class="note"><strong>A surprise.</strong> In <code>main</code>, change <code>finish(move n)</code> to <code>finish(n)</code>. It still passes, and it still takes <code>n</code> over. The rules page says so,<sup class="cite"><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">[1]</a></sup> but it means a call doesn't always show you that a value has gone. In Rust it doesn't either.</div>
+
+<div class="win"><strong>Your win:</strong> you can predict <code>use_after_move</code> and <code>live_view</code>, and say exactly how far to trust the checker.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Borrowing to read is the default. Taking over needs move.">
+    <legend>1. What does a plain <code>n: Names</code> parameter do?</legend>
+    <label><input type="radio" name="q1" value="a"> Copies the whole list</label>
+    <label><input type="radio" name="q1" value="b"> Borrows it for reading</label>
+    <label><input type="radio" name="q1" value="c"> Takes over the list</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="After the last use of the view, the owner can be changed again.">
+    <legend>2. When does a view's loan end?</legend>
+    <label><input type="radio" name="q2" value="a"> At the function's end</label>
+    <label><input type="radio" name="q2" value="b"> At the next line</label>
+    <label><input type="radio" name="q2" value="c"> At its last use</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The checker catches real mistakes, but its authors say it still accepts some unsafe programs.">
+    <legend>3. Blood says <code>ok: check</code>. What does that tell you about memory safety?</legend>
+    <label><input type="radio" name="q3" value="a"> Probably safe, not guaranteed</label>
+    <label><input type="radio" name="q3" value="b"> Proved safe, no exceptions</label>
+    <label><input type="radio" name="q3" value="c"> Nothing at all useful</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">The ownership rules</a>. Read rules 1 to 6: they're short, and each links to a program. Then read <a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">what Blood does and doesn't protect</a>.</p>
+<p>Keep the <a href="../reference/blood-basics.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “why does Rust refuse <code>first_or_add</code>?”, or “what does it mean for a checker to be sound?”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/features/ownership-spec.md">Blood: the ownership rules</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/docs/guide/ownership.md">Blood guide: ownership</a></li>
+  <li><a href="https://github.com/anomalyco/blood/blob/v0.0.26/.github/SECURITY.md#what-blood-does-and-doesnt-protect">Blood: security policy, what it does and doesn’t protect</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0002-swap-the-world-shrink-the-bug.html">Previous: 0002</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0004-measure-the-hype.html">Next: 0004 Measure the hype</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "title": "Blood: is it serious?",
+  "subject": "Languages",
+  "summary": "A first look at Anomaly's pre-alpha systems language: declared effects, tests that shrink, ownership without lifetimes, and its speed claims, measured.",
+  "mission": "Learn enough Blood to judge for yourself whether it is a gimmick or a serious attempt at a new language, and what it would be good for.",
+  "mission_status": "draft",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Read what a function can touch", "file": "lessons/0001-read-what-a-function-can-touch.html",
+     "summary": "Install, check, test and run; enums and match; needs and fails", "code": ["exercises/0001_tally/main.blood", "exercises/0001_tally/package.blood"]},
+    {"id": "0002", "title": "Swap the world, then shrink the bug", "file": "lessons/0002-swap-the-world-shrink-the-bug.html",
+     "summary": "Services, provide, an in-memory file system, property tests and replay", "code": ["exercises/0002_services/main.blood", "exercises/0002_services/package.blood", "exercises/0002_services/app.log"]},
+    {"id": "0003", "title": "Borrow without writing lifetimes", "file": "lessons/0003-borrow-without-lifetimes.html",
+     "summary": "Borrow, mut and move; views; one case Rust refuses; the known gaps", "code": ["exercises/0003_ownership/main.blood", "exercises/0003_ownership/package.blood"]},
+    {"id": "0004", "title": "Measure the hype", "file": "lessons/0004-measure-the-hype.html",
+     "summary": "Time edits in Blood and Rust, read a benchmark claim, reach your own verdict", "code": ["exercises/0004_measure/measure.py"]}
+  ],
+  "reference": [
+    {"title": "Gimmick or serious? The case, with sources", "file": "reference/gimmick-or-serious.html"},
+    {"title": "Blood cheat sheet", "file": "reference/blood-basics.html"}
+  ]
+}
