@@ -1,0 +1,13 @@
+[project]
+name = "dojo-stats"
+version = "0.1.0"
+description = "Counts the Dojo's lessons. A small project to open a notebook in."
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib>=3.11.2",
+]
+
+[dependency-groups]
+dev = [
+    "jupyterlab>=4.7.0",
+]

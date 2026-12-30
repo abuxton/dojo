@@ -1,0 +1,15 @@
+{
+  "title": "Jupyter notebooks in a project",
+  "subject": "Languages",
+  "summary": "What a notebook is, and how to run one inside a Python project without it lying to you.",
+  "mission": "Use a notebook to explore and explain a real project, with the project's own packages and code, and be able to trust what it shows.",
+  "mission_status": "draft",
+  "started": "2026-12",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Open a notebook inside a project", "file": "lessons/0001-open-a-notebook-inside-a-project.html",
+     "summary": "Cells, the kernel, the project's venv, importing your own module, restart and run all, outputs and Git",
+     "code": ["exercises/0001_notebook/lessons_per_course.ipynb", "exercises/0001_notebook/dojo_stats.py", "exercises/0001_notebook/pyproject.toml", "exercises/0001_notebook/uv.lock", "exercises/0001_notebook/.python-version"]}
+  ],
+  "reference": [{"title": "Jupyter in a project: cheat sheet", "file": "reference/jupyter-basics.html"}]
+}
