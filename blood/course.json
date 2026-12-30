@@ -4,6 +4,7 @@
   "summary": "A first look at Anomaly's pre-alpha systems language: declared effects, tests that shrink, ownership without lifetimes, and its speed claims, measured.",
   "mission": "Learn enough Blood to judge for yourself whether it is a gimmick or a serious attempt at a new language, and what it would be good for.",
   "mission_status": "draft",
+  "started": "2026-12",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Read what a function can touch", "file": "lessons/0001-read-what-a-function-can-touch.html",

@@ -4,6 +4,7 @@
   "summary": "Beyond Let it Glow: interrupts, timers and asyncio on a Pico H.",
   "mission": "Build my own Pico projects without a guide: code that reacts to events and does several things at once.",
   "mission_status": "confirmed",
+  "started": "2026-12",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Let the button call you", "file": "lessons/0001-let-the-button-call-you.html", "summary": "Pin interrupts, handler rules, debouncing", "code": ["exercises/0001_irq_toggle.py"]},

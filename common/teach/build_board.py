@@ -6,12 +6,14 @@ Every course folder holds a course.json manifest. This script:
   1. finds every course.json in the repo,
   2. checks each one (required keys, every file it names exists),
   3. checks every relative link in course HTML and Markdown, and in the board,
-  4. writes index.html at the repo root: one card per course, grouped by subject.
+  4. puts the blog's stylesheet, sidebar and breadcrumb into every lesson, reference sheet and
+     track, between the "blog theme" comments (common/teach/assets/blog_theme.py makes them),
+  5. writes index.html at the repo root: one card per course, grouped by subject.
 
 Usage, from anywhere in the repo:
 
-  python3 common/teach/build_board.py          # check, then write index.html
-  python3 common/teach/build_board.py --check  # check only; fail if index.html is stale
+  python3 common/teach/build_board.py          # check, then write the pages
+  python3 common/teach/build_board.py --check  # check only; fail if a page is stale
 
 Standard library only. Exit code 1 on any problem.
 """
@@ -23,8 +25,12 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
+import blog_theme  # noqa: E402
+
+KIT = "common/teach/assets"
 SKIP_DIRS = {".git", "node_modules", ".venv", "target", "tmp", "__pycache__", "dist"}
-COURSE_KEYS = {"title", "subject", "summary", "mission", "mission_status", "lessons"}
+COURSE_KEYS = {"title", "subject", "summary", "mission", "mission_status", "started", "lessons"}
 LESSON_KEYS = {"id", "title", "file", "summary"}
 LINK_RE = {
     ".html": re.compile(r'(?:href|src)="([^"]+)"'),
@@ -62,6 +68,10 @@ def load_course(path, root, problems):
         return None
     if course["mission_status"] not in ("draft", "confirmed"):
         problems.append(f"{rel}: mission_status must be 'draft' or 'confirmed'")
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", course["started"]):
+        problems.append(f"{rel}: started must be a year and month, such as 2026-12")
+    if course.setdefault("status", "live") not in blog_theme.STATUS:
+        problems.append(f"{rel}: status must be one of {', '.join(blog_theme.STATUS)}")
     folder = os.path.dirname(path)
     course["_dir"] = os.path.relpath(folder, root)
 
@@ -122,6 +132,71 @@ def course_files(course, root):
     return out
 
 
+# ── The blog's look ────────────────────────────────────────────────────
+
+START, END = "<!-- blog theme: written by build_board.py, do not edit -->", "<!-- end of blog theme -->"
+OWN_LOOK = re.compile(r":root|prefers-color-scheme|font-family:(?!\s*var)|system-ui|#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])")
+
+
+def page_titles(board, courses):
+    """The breadcrumb for each page: {path from the root: [(words, path or None), ...]}."""
+    crumbs = {t["file"]: [(t["title"], None)] for t in board.get("tracks", [])}
+    for c in courses:
+        home = (c["title"], "index.html#" + anchor(c))
+        for page in c["lessons"] + c.get("reference", []):
+            crumbs[f'{c["_dir"]}/{page["file"]}'] = [home, (page["title"], None)]
+    return crumbs
+
+
+def anchor(course):
+    return course["_dir"].replace("/", "-").lower()
+
+
+def themed(text, rel, crumbs):
+    """A page with the stylesheet in its head, and the sidebar and breadcrumb after <body>."""
+    up = os.path.relpath(".", os.path.dirname(rel) or ".")
+    up = "" if up == "." else up + "/"
+    for link in (f'<link rel="stylesheet" href="{up}{KIT}/style.css">', blog_theme.ICON):
+        if link not in text:
+            # Before any stylesheet of the course's own, so that can build on it.
+            at = re.search(r'[ \t]*<link rel="stylesheet"|[ \t]*<style|</head>', text)
+            text = text[: at.start()] + link + "\n" + text[at.start() :]
+    frame = blog_theme.frame("Dojo", up + "index.html", up + KIT, [(words, up + url if url else None) for words, url in crumbs])
+    text = re.sub(re.escape(START) + ".*?" + re.escape(END) + "\n?", "", text, flags=re.S)
+    return re.sub(r"(<body[^>]*>)\n?", lambda m: f"{m[1]}\n{START}\n{frame}\n{END}\n", text, count=1)
+
+
+def themed_pages(files, root, titles, problems):
+    """{path: text} for each hand-written page, with the blog's look put in."""
+    out = {}
+    for path in files:
+        if not path.endswith(".html"):
+            continue
+        rel = os.path.relpath(path, root)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if not re.search(r"<body[^>]*>", text) or "</head>" not in text:
+            problems.append(f"{rel}: needs a <head> and a <body>")
+            continue
+        crumbs = titles.get(rel)
+        if crumbs is None:      # a page that course.json doesn't list, such as lessons/index.html
+            title = re.search(r"<title>(.*?)</title>", text, re.S)
+            crumbs = [(html.unescape(title[1].strip()) if title else os.path.basename(rel), None)]
+        out[path] = themed(text, rel, crumbs)
+    return out
+
+
+def check_look(courses, root, problems):
+    """A course's own stylesheet may add components, but not a look of its own."""
+    for c in courses:
+        folder = os.path.join(root, c["_dir"], "assets")
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if name.endswith(".css"):
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    if m := OWN_LOOK.search(f.read()):
+                        problems.append(f"{c['_dir']}/assets/{name}: '{m[0]}' is a look of its own. Use the variables in {KIT}/style.css")
+
+
 def render(board, courses):
     e = html.escape
     by_group = {}
@@ -134,10 +209,12 @@ def render(board, courses):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(board['title'])}</title>
-<link rel="stylesheet" href="common/teach/assets/style.css">
+<title>{e(board['title'])} | Opinions of a Shadow Engineer!</title>
+<link rel="stylesheet" href="{KIT}/style.css">
+{blog_theme.ICON}
 </head>
 <body class="board">
+{blog_theme.frame("Dojo", "index.html", KIT)}
 <main>
 <!-- Generated by common/teach/build_board.py from each course's course.json. Do not edit by hand. -->
 <header class="lesson">
@@ -158,17 +235,18 @@ def render(board, courses):
         for c in sorted(by_group[group], key=lambda c: c["title"].lower()):
             d = c["_dir"]
             readme = f'{d}/{c.get("readme", "README.md")}'
-            parts.append(f'<article class="card">\n  <h3><a href="{e(readme)}">{e(c["title"])}</a></h3>\n')
+            parts.append(f'<article class="card" id="{anchor(c)}">\n  <h3><a href="{e(readme)}">{e(c["title"])}</a></h3>\n')
             parts.append(f'  <p class="summary">{e(c["summary"])}</p>\n  <ol>\n')
             for l in c["lessons"]:
                 parts.append(f'    <li><a href="{e(d + "/" + l["file"])}">{e(l["title"])}</a></li>\n')
             parts.append("  </ol>\n  <div class=\"meta\">")
+            parts.append(blog_theme.month(c["started"]))
             parts.append(f'<a href="{e(d)}/MISSION.md">Mission</a>')
             if c["mission_status"] == "draft":
                 parts.append('<span class="badge draft">mission draft</span>')
             for r in c.get("reference", []):
                 parts.append(f'<a href="{e(d + "/" + r["file"])}">{e(r["title"])}</a>')
-            parts.append(f'<span>{len(c["lessons"])} lessons</span></div>\n</article>\n')
+            parts.append(f'<span>{len(c["lessons"])} lessons</span></div>\n  {blog_theme.banner(c["status"])}\n</article>\n')
         parts.append("</div>\n</section>\n")
     parts.append(f"""
 <div class="ask"><strong>Learning here?</strong> Open a course folder with your agent and run <code>/teach</code>. Tell it how a lesson went: it writes a learning record and pitches the next lesson. How the board and courses fit together: <a href="AGENTS.md">AGENTS.md</a>.</div>
@@ -181,7 +259,7 @@ def render(board, courses):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="check only; fail if index.html is out of date")
+    ap.add_argument("--check", action="store_true", help="check only; fail if a page is out of date")
     args = ap.parse_args()
 
     root = repo_root()
@@ -196,16 +274,22 @@ def main():
     files = [f for c in courses for f in course_files(c, root)]
     files += [os.path.join(root, t["file"]) for t in board.get("tracks", [])]
     check_links(files, root, problems)
+    check_look(courses, root, problems)
 
-    page = render(board, courses)
     index = os.path.join(root, "index.html")
-    if args.check:
-        current = open(index).read() if os.path.exists(index) else ""
-        if current != page:
-            problems.append("index.html is out of date: run python3 common/teach/build_board.py")
-    if not problems and not args.check:
-        with open(index, "w") as f:
-            f.write(page)
+    pages = themed_pages(files, root, page_titles(board, courses), problems)
+    pages[index] = render(board, courses)
+    written = 0
+    for path, text in pages.items():
+        current = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if current == text:
+            continue
+        if args.check:
+            problems.append(f"{os.path.relpath(path, root)} is out of date: run python3 common/teach/build_board.py")
+        elif not problems:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            written += 1
     check_links([index], root, problems) if os.path.exists(index) else None
 
     lessons = sum(len(c["lessons"]) for c in courses)
@@ -214,7 +298,7 @@ def main():
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
         sys.exit(1)
-    print(f"✓ {len(courses)} courses, {lessons} lessons, {len(files)} files checked" + ("" if args.check else ", index.html written"))
+    print(f"✓ {len(courses)} courses, {lessons} lessons, {len(files)} files checked" + ("" if args.check else f", {written} pages written"))
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
   "summary": "Inspect the Mac's local Intelligence Platform store read-only, and keep it apart from the documented Foundation Models API.",
   "mission": "Safely inspect local Intelligence Platform data, and build apps on Foundation Models without assuming access to it.",
   "mission_status": "confirmed",
+  "started": "2026-12",
   "readme": "README.md",
   "lessons": [
     {

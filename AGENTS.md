@@ -9,7 +9,7 @@ The Dojo is a learning repository. Each top-level folder (or `<subject>/<course>
 1. **Don't change the learning code.** The `.rb`, `.rs`, `.go`, `.ts`, `.clj`, `.py`, `.hcl`, Vagrant and Compose files are the record of what was learned. Lessons link to them and quote them. If code is wrong or out of date, say so in the lesson (a `note` or `warn` box) or in the course's `NOTES.md`. Don't fix it unless the person asks.
 2. **Never teach from memory.** Every fact comes from a high-trust source, fetched and read in this session, listed in `RESOURCES.md` and cited in the lesson. Primary docs come first.
 3. **Run what you can.** Before a lesson tells someone to run a command, run it yourself if the toolchain is installed, and say in the course's `NOTES.md` what was and wasn't run.
-4. **`index.html` is generated.** Never edit it by hand. Run `python3 common/teach/build_board.py`.
+4. **`index.html` is generated**, and so is the part of every lesson between the `blog theme` comments. Never edit either by hand. Run `python3 common/teach/build_board.py`.
 5. **Working files go in `./tmp/`** (git-ignored), never in system temp folders.
 
 ## How a course is laid out
@@ -27,7 +27,9 @@ The Dojo is a learning repository. Each top-level folder (or `<subject>/<course>
 └── … the learning code, where it always was
 ```
 
-- **Shared components** live in [`common/teach/assets/`](common/teach/assets/): `style.css` (lessons, reference sheets and the board) and `quiz.js`. Every page links them. A component only one course needs goes in that course's own `assets/`. A component a second course could use goes in `common/teach/assets/`.
+- **Shared components** live in [`common/teach/assets/`](common/teach/assets/): `style.css` (lessons, reference sheets and the board), `blog_theme.py` (the sidebar, breadcrumb and banners) and `quiz.js`. Every page links `style.css`, and the board script adds the link if a page lacks it. A component only one course needs goes in that course's own `assets/`. A component a second course could use goes in `common/teach/assets/`.
+- **The look is the blog's** (<https://blog.abcdevelopment.co.uk>): its fonts, colours, sidebar, and light or dark. adam finds the `teach` skill's own styling too generic, so don't bring it back. In a course's own CSS, use the variables at the top of `style.css`, never a colour or font of its own. The checker refuses a course stylesheet that does otherwise.
+- **`pihut-advent` and `mc-loom-sim` copy this kit** into `web/theme/`. After changing `style.css`, `blog_theme.py`, the fonts or the avatar, run `python3 web/theme/blog_theme.py update` in each of them and build their pages again. If the blog's menu changes, change `MENU` in `blog_theme.py`.
 - **New code that a lesson needs** (an exercise, not the original learning code) goes in the course's `exercises/`, named after the lesson: `exercises/0002_timers.py`.
 - **Python tools** run from a venv inside the course (`.venv/`, from `requirements.txt` or `pyproject.toml`, git-ignored). Lessons write commands as `.venv/bin/<tool>`. Never tell anyone to `pip install` globally.
 - **Missions:** `mission_status` in `course.json` is `draft` when the mission was inferred by an agent, and `confirmed` once the person has agreed it. The board marks drafts. Confirm with the person before changing a confirmed mission.
@@ -41,6 +43,8 @@ The Dojo is a learning repository. Each top-level folder (or `<subject>/<course>
   "summary": "One sentence for the board card.",
   "mission": "One sentence: the real-world reason.",
   "mission_status": "draft",
+  "started": "2013-10",
+  "status": "live",
   "readme": "README.md",
   "lessons": [
     {"id": "0001", "title": "Printing and strings", "file": "lessons/0001-printing-and-strings.html",
@@ -49,6 +53,8 @@ The Dojo is a learning repository. Each top-level folder (or `<subject>/<course>
   "reference": [{"title": "Ruby cheat sheet", "file": "reference/ruby-basics.html"}]
 }
 ```
+
+`started` is the month the course's code was first committed, wherever that was. `status` is the banner on the course's card: `draft`, `live` (the default) or `archived`.
 
 `subject` must be one of the `groups` in [`common/teach/board.json`](common/teach/board.json): Languages, Puzzles, Hardware, Infrastructure or AI. Add a group there first if a new course needs one. `code` lists the learning-code files a lesson wraps, relative to the course folder. Together, the lessons should cover every learning-code file in the course.
 
@@ -76,7 +82,7 @@ Special cases:
 2. Write `lessons/NNNN-slug.html` from the template. Use the next number.
 3. Update the course's `reference/` sheet and glossary with anything new.
 4. Add the lesson to `course.json` and to the README's curriculum table. Link the previous lesson's "Next" to it.
-5. Run `python3 common/teach/build_board.py`. It must print `✓`.
+5. Run `python3 common/teach/build_board.py`. It must print `✓`. It also puts the blog's sidebar and breadcrumb into the new page.
 6. When the person reports back on a lesson, write a learning record (teach skill LEARNING-RECORD-FORMAT).
 
 ## Adding a course
@@ -90,7 +96,7 @@ Special cases:
 ## Checking
 
 ```bash
-python3 common/teach/build_board.py --check   # manifests, files, every relative link, and that index.html is current
+python3 common/teach/build_board.py --check   # manifests, files, every relative link, and that index.html and the blog's look are current
 ```
 
 Run it before every commit that touches a course.
