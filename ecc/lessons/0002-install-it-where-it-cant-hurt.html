@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Install it where it can't hurt</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#ecc">ECC: an agent toolkit, taken apart</a><span aria-hidden="true">›</span><span>Install it where it can&#x27;t hurt</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">ECC · Lesson 0002 · about 15 minutes</div>
+  <h1>Install it where it can't hurt</h1>
+  <p class="lede">Preview, install, damage, repair and remove an agent toolkit, and learn what its installer does and doesn't protect.</p>
+</header>
+
+<p><strong>Mission link:</strong> an add-on for your agent writes to the folder that controls your agent. Before you trust one, know how to see what it will change and how to get back.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0001-map-it-and-weigh-it.html">Lesson 0001</a> and earlier.)</p>
+<ol>
+  <li>Which of the five kinds of part is code that acts?</li>
+  <li>Why did <code>tdd-workflow</code> lose its description?</li>
+</ol>
+
+<h2>The code</h2>
+<p>This lesson uses <a href="../exercises/sandbox.sh"><code>exercises/sandbox.sh</code></a> again. The last command is the one that makes it safe:</p>
+<pre>exec env -i HOME="$lab/home" TERM="${TERM:-dumb}" \
+  PATH="$lab/npm/node_modules/.bin:$PATH" \
+  ECC="$ecc" COURSE="$course" "$@"</pre>
+<p><code>env -i</code> starts with no environment variables, so no API keys are passed on. <code>HOME</code> points at a scratch folder, so <code>~/.claude</code> is a pretend one.</p>
+<div class="warn"><strong>It isn't a security boundary.</strong> A program run this way can still read your files by their full path. It protects you from accidents, not from an attacker.</div>
+
+<h2>The idea</h2>
+<p>ECC's installer works from a list. A <em>profile</em> names modules, modules name files, and the result is a plan you can read before anything is written.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/docs/SELECTIVE-INSTALL-ARCHITECTURE.md">[1]</a></sup> Afterwards it saves the plan in <code>install-state.json</code>, so later commands know which files are its own.</p>
+<table>
+  <tr><th>Command</th><th>Question it answers</th></tr>
+  <tr><td><code>ecc install … --dry-run</code></td><td>What would you change?</td></tr>
+  <tr><td><code>ecc doctor</code></td><td>Is everything as you left it?</td></tr>
+  <tr><td><code>ecc repair</code></td><td>Put it back as it was</td></tr>
+  <tr><td><code>ecc uninstall</code></td><td>Take away what you added</td></tr>
+</table>
+<p>It's the same idea as the state file in an infrastructure tool: compare what should exist with what does.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ecc/</code>, ask for the <code>core</code> profile:
+<pre>exercises/sandbox.sh ecc install --profile core --target claude</pre>
+It refuses. Read the six things it says its hooks can do. The third is “Send transcript-derived conversation text to an external LLM.” Few installers are this frank.</li>
+  <li>Preview the profile with no hooks:
+<pre>exercises/sandbox.sh ecc install --profile minimal --target claude \
+  --dry-run | head -20</pre>
+Find <code>Operations: 400</code>. That's 400 files for the smallest profile.</li>
+  <li>Run it again without <code>--dry-run</code> and without <code>| head -20</code>.</li>
+  <li><strong>Break it on purpose.</strong> Edit one agent, delete another, and add one of your own:
+<pre>exercises/sandbox.sh sh -c 'cd ~/.claude/agents
+echo "my note" &gt;&gt; planner.md
+rm architect.md
+echo mine &gt; mine.md'
+exercises/sandbox.sh ecc doctor</pre>
+Before you read the result, predict which of the three it notices. It reports one missing file and one that differs. It says nothing about <code>mine.md</code>, which isn't in its list.</li>
+  <li>Repair it, then look for your note:
+<pre>exercises/sandbox.sh ecc repair
+exercises/sandbox.sh grep -c "my note" ../home/.claude/agents/planner.md</pre>
+The count is <code>0</code>. <strong>Repair overwrote your edit without asking.</strong></li>
+  <li>Remove it, and see what's left:
+<pre>exercises/sandbox.sh ecc uninstall --target claude
+exercises/sandbox.sh sh -c 'find ~/.claude -type f'</pre>
+<code>mine.md</code> survives. So do <code>settings.json</code> and ECC's own <code>state.db</code>.</li>
+  <li><strong>Your turn:</strong> install <code>minimal</code> again and run the <code>/context</code> command from lesson 0001. ECC calls this its “low-context” path.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/README.md">[2]</a></sup> Is it?</li>
+</ol>
+
+<div class="note"><strong>The answer to your turn.</strong> Here it was 38.1k, more than the whole plugin's 28.8k. The profile installs rules that have no path limit, so about 9.4k of them load in full every time.<sup class="cite"><a href="https://code.claude.com/docs/en/memory">[3]</a></sup> “Minimal” is true of the hooks, not of the context.</div>
+
+<div class="win"><strong>Your win:</strong> you can preview an agent add-on, install it in a pretend home, and prove what it leaves behind.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="a" data-why="It lists the planned file operations. Context cost needs /context.">
+    <legend>1. What does the dry run show you?</legend>
+    <label><input type="radio" name="q1" value="a"> Every file it changes</label>
+    <label><input type="radio" name="q1" value="b"> Every token it costs</label>
+    <label><input type="radio" name="q1" value="c"> Every bug it has</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Repair restores the packaged file. Keep your own versions under your own names.">
+    <legend>2. You edit an installed agent, then run repair. What happens?</legend>
+    <label><input type="radio" name="q2" value="a"> Your edit is merged</label>
+    <label><input type="radio" name="q2" value="b"> Your edit is lost</label>
+    <label><input type="radio" name="q2" value="c"> Your edit is saved</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Uninstall removes the files recorded in install-state.json, and mine.md isn&#x27;t one.">
+    <legend>3. Why did uninstall leave mine.md alone?</legend>
+    <label><input type="radio" name="q3" value="a"> It was too small</label>
+    <label><input type="radio" name="q3" value="b"> It was write protected</label>
+    <label><input type="radio" name="q3" value="c"> It was never recorded</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/affaan-m/ECC/blob/v2.2.3/docs/SELECTIVE-INSTALL-ARCHITECTURE.md">ECC's selective install architecture</a>. Read how profiles, modules and components relate.</p>
+<p>Keep the <a href="../reference/ecc-cheat-sheet.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how is install-state.json like Terraform state, and where does the comparison break down?”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/docs/SELECTIVE-INSTALL-ARCHITECTURE.md">ECC: selective install architecture</a></li>
+  <li><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/README.md">ECC README, v2.2.3</a></li>
+  <li><a href="https://code.claude.com/docs/en/memory">Claude Code docs: memory and rules</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0001-map-it-and-weigh-it.html">Previous: 0001</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0003-fire-a-hook-by-hand.html">Next: 0003 Fire a hook by hand</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

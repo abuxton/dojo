@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 · Does it work? Read the evidence</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#ecc">ECC: an agent toolkit, taken apart</a><span aria-hidden="true">›</span><span>Does it work? Read the evidence</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">ECC · Lesson 0006 · about 15 minutes</div>
+  <h1>Does it work? Read the evidence</h1>
+  <p class="lede">Read an experiment on an agent add-on, check its statistics yourself, and decide what you'll keep.</p>
+</header>
+
+<p><strong>Mission link:</strong> this is where the course has been heading: a verdict of your own, resting on evidence and not on stars.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0005-borrow-one-workflow.html">Lesson 0005</a> and earlier.)</p>
+<ol>
+  <li>What did GateGuard do with the facts it asked for?</li>
+  <li>Why copy a skill instead of using <code>--skills</code>?</li>
+  <li>What limits the list of skill descriptions?</li>
+</ol>
+
+<h2>The code</h2>
+<p><a href="../exercises/0006_mcnemar.py"><code>exercises/0006_mcnemar.py</code></a> answers one question: could this result be luck?</p>
+<pre>def p_value(gate_only, off_only):
+    """How often a fair coin would be at least this lopsided, either way."""
+    n = gate_only + off_only
+    tail = sum(comb(n, k) for k in range(min(gate_only, off_only) + 1)) / 2**n
+    return min(1, 2 * tail)</pre>
+
+<h2>The idea</h2>
+<p>ECC has hundreds of thousands of GitHub stars. Stars show interest, not effect. But its authors did something rare: they ran an experiment on GateGuard, the hook from lesson 0003, and wrote down the answer they didn't want.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/72d0fe2643fa32c3f985304b926201df52b23c6e/docs/gateguard/question-effectiveness.md">[1]</a></sup></p>
+<p>They gave Claude small tasks that each hide a trap. Each was tried with the gate and without it, and the results were paired.</p>
+<table>
+  <tr><th>Round</th><th>Passed with gate</th><th>Without</th><th>Only with</th><th>Only without</th></tr>
+  <tr><td>Exploring</td><td>15 of 24</td><td>8 of 24</td><td>9</td><td>2</td></tr>
+  <tr><td>Confirming</td><td>25 of 48</td><td>18 of 48</td><td>15</td><td>8</td></tr>
+</table>
+<p>The last two columns are what matter. A pair with the same result both times says nothing about the gate. If the gate does nothing, each pair that differs is a coin toss. That's <em>McNemar's test</em>.</p>
+<p>The <strong>p-value</strong> is how often chance alone would look at least this lopsided. Before the confirming round, they wrote down that they would need less than 0.05. This is called <em>pre-registering</em>, and it stops you moving the goalposts.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li><strong>Predict:</strong> 15 against 8. Is that convincing? Then, from <code>ecc/</code>:
+<pre>python3 exercises/0006_mcnemar.py 15 8</pre>
+<code>p = 0.210: luck could explain this</code>. The study has the same figure and calls it “not confirmed”.</li>
+  <li>Try the exploring round, which looked better:
+<pre>python3 exercises/0006_mcnemar.py 9 2</pre>
+0.065. Close, but it was the round that suggested the idea, so it can't also prove it.</li>
+  <li><strong>Break it on purpose.</strong> Keep the total at 23 and move pairs across: <code>16 7</code>, then <code>17 6</code>. How lopsided did it need to be? Two more tasks going the other way would have changed the headline.</li>
+  <li>Weigh the cost. The gate used about 35 to 45% more turns and spend.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/72d0fe2643fa32c3f985304b926201df52b23c6e/docs/gateguard/question-effectiveness.md">[1]</a></sup> Say a pass rate of 52% against 38% is real. When would you pay for it?</li>
+  <li><strong>Your turn:</strong> write your verdict. Copy this to <code>ecc/tmp/verdict.md</code> and fill it in:
+<pre>| Part                      | Keep? | Evidence | What would change my mind |
+|---------------------------|-------|----------|---------------------------|
+| tdd-workflow skill        |       |          |                           |
+| code-reviewer agent       |       |          |                           |
+| config-protection hook    |       |          |                           |
+| GateGuard                 |       |          |                           |
+| continuous learning       |       |          |                           |
+| the whole plugin          |       |          |                           |</pre>
+Then compare it with <a href="../reference/ecc-claims-and-code.html">the claims and the code</a>.</li>
+</ol>
+
+<div class="warn"><strong>“Not confirmed” isn't “doesn't work”.</strong> With 48 pairs, a modest real effect is easy to miss. The study says so itself. It also says the traps were written by the author of the questions, and the raw results aren't published.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/72d0fe2643fa32c3f985304b926201df52b23c6e/docs/gateguard/question-effectiveness.md">[1]</a></sup></div>
+<div class="note"><strong>Where to read it.</strong> The study isn't in version 2.2.3. It's on the main branch, so the link goes to one commit from the 1st of January 2027.</div>
+
+<div class="win"><strong>Your win:</strong> you can take a claim that an agent add-on makes agents better, find the pairs that matter, and say whether luck explains it.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="If both arms agree, the gate made no visible difference to that pair.">
+    <legend>1. Which pairs say something about the gate?</legend>
+    <label><input type="radio" name="q1" value="a"> Pairs that both passed</label>
+    <label><input type="radio" name="q1" value="b"> Pairs with different results</label>
+    <label><input type="radio" name="q1" value="c"> Pairs that both failed</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="Luck could explain the result. That isn&#x27;t proof of no effect.">
+    <legend>2. p is 0.210. What's the fair conclusion?</legend>
+    <label><input type="radio" name="q2" value="a"> The effect wasn't shown</label>
+    <label><input type="radio" name="q2" value="b"> The gate is useless</label>
+    <label><input type="radio" name="q2" value="c"> The gate is proven</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="Choosing after you&#x27;ve seen the data lets you pick whatever flatters it.">
+    <legend>3. Why set the threshold before the experiment?</legend>
+    <label><input type="radio" name="q3" value="a"> It lowers the cost</label>
+    <label><input type="radio" name="q3" value="b"> It speeds up grading</label>
+    <label><input type="radio" name="q3" value="c"> It prevents moving goalposts</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/affaan-m/ECC/blob/72d0fe2643fa32c3f985304b926201df52b23c6e/docs/gateguard/question-effectiveness.md">ECC's GateGuard study</a>. Read “Confirmatory result: not confirmed” and the limits near the end.</p>
+<p>Keep the <a href="../reference/ecc-cheat-sheet.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “design me a small paired test for one of my own skills, and tell me how many pairs I'd need”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/affaan-m/ECC/blob/72d0fe2643fa32c3f985304b926201df52b23c6e/docs/gateguard/question-effectiveness.md">ECC: GateGuard question effectiveness (unreleased, 1 January 2027)</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0005-borrow-one-workflow.html">Previous: 0005</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../reference/ecc-claims-and-code.html">Next: the claims and the code</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
