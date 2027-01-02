@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Open a notebook inside a project</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#jupyter">Jupyter notebooks in a project</a><span aria-hidden="true">›</span><span>Open a notebook inside a project</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">Jupyter · Lesson 0001 · about 15 minutes</div>
+  <h1>Open a notebook inside a project</h1>
+  <p class="lede">Run a notebook with a project's own Python, packages and code, and know when to believe what it shows.</p>
+</header>
+
+<p><strong>Mission link:</strong> a notebook is a good place to explore a project, but it can show you results that its code no longer produces. This lesson gives you the setup, and the one habit that keeps it honest.</p>
+
+<h2>The code</h2>
+<p>The project is in <a href="../exercises/0001_notebook/pyproject.toml"><code>exercises/0001_notebook/</code></a>. It counts the lessons in this Dojo. It has two parts that matter:</p>
+<ul>
+  <li><a href="../exercises/0001_notebook/dojo_stats.py"><code>dojo_stats.py</code></a>, an ordinary Python module that does the work.</li>
+  <li><a href="../exercises/0001_notebook/lessons_per_course.ipynb"><code>lessons_per_course.ipynb</code></a>, a notebook that imports it, looks at the result and draws a chart.</li>
+</ul>
+<p>These two cells are the join between them:</p>
+<pre>import dojo_stats
+
+courses = dojo_stats.load_courses()
+len(courses)</pre>
+<pre>counts = dojo_stats.lessons_per_course(courses)
+counts</pre>
+<p>There's no <code>print</code>. A notebook shows the value of a cell's last line underneath it.</p>
+
+<h2>The idea</h2>
+<p>A notebook is a page of <em>cells</em>. Some hold text, and some hold code, with the output of each piece of code kept below it. Three separate things make that work:</p>
+<table>
+  <tr><th>Part</th><th>What it does</th><th>In this project</th></tr>
+  <tr><td>The file</td><td>Holds your cells, their outputs and some metadata, as structured text<sup class="cite"><a href="https://docs.jupyter.org/en/latest/what_is_jupyter.html">[1]</a></sup></td><td><code>lessons_per_course.ipynb</code></td></tr>
+  <tr><td>The server</td><td>Sits between the browser, the file and the kernel. It loads and saves the file<sup class="cite"><a href="https://docs.jupyter.org/en/latest/projects/architecture/content-architecture.html">[2]</a></sup></td><td><code>jupyter lab</code>, in your terminal</td></tr>
+  <tr><td>The kernel</td><td>A separate process that runs your code<sup class="cite"><a href="https://docs.jupyter.org/en/latest/what_is_jupyter.html">[1]</a></sup></td><td>Python, from the project's <code>.venv</code></td></tr>
+</table>
+<p>The surprising part is that the kernel “doesn't know anything about the notebook document”.<sup class="cite"><a href="https://docs.jupyter.org/en/latest/projects/architecture/content-architecture.html">[2]</a></sup> It's sent one cell at a time, and it remembers every variable from every cell it has run, in the order <em>you</em> ran them. The page can say one thing while the kernel's memory says another.</p>
+
+<h3>Where the project comes in</h3>
+<p>The kernel decides which packages you can import. Here, JupyterLab is listed in the project's development dependencies, so it's installed in the project's <code>.venv</code> and starts its kernel from there. <code>import dojo_stats</code> works because the module sits beside the notebook.</p>
+<div class="note"><strong>Don't want Jupyter in your project?</strong> <code>uv run --with jupyter jupyter lab</code>, run from the project's folder, supplies it for that run only. The notebook can still import the project's packages.<sup class="cite"><a href="https://docs.astral.sh/uv/guides/integration/jupyter/">[3]</a></sup></div>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li><strong>Start it.</strong> You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, and about 350 MB of disk space. From <code>jupyter/</code>, make a scratch copy and open the notebook:
+<pre>mkdir -p tmp
+cp -r exercises/0001_notebook tmp/0001
+cd tmp/0001
+uv sync
+uv run jupyter lab lessons_per_course.ipynb</pre>
+  JupyterLab opens in your browser. Leave the terminal running: that's the server.</li>
+  <li><strong>Run every cell.</strong> Click the first one and press <kbd>Shift</kbd>+<kbd>Enter</kbd> until you reach the end. The first output should end in <code>tmp/0001/.venv/bin/python</code>. That's your proof that you're using the project's Python. You finish with a chart:
+  <p><img src="../assets/first-run.png" alt="JupyterLab showing two code cells: the lesson counts as a list of pairs, then a bar chart of lessons per course" style="width: 100%; height: auto"></p>
+  Your numbers may be higher, because the Dojo grows.</li>
+  <li><strong>Make it lie.</strong> Click the cell that ends in <code>len(courses)</code>, add a cell below it with the <strong>+</strong> button in the toolbar, and run this in it:
+<pre>courses = courses[:3]</pre>
+  Now delete that cell (right-click it, then <strong>Delete Cell</strong>). Run the <code>counts</code> cell again. Predict first: how many courses will it list?</li>
+  <li>It lists three. The cell above still says there are many more, and nothing on the page explains it. The clue is the number in square brackets beside each cell, which is the order they ran in. It now has a gap.</li>
+  <li><strong>Make it honest.</strong> From the <strong>Run</strong> menu, choose <strong>Restart Kernel and Run All Cells…</strong>. That empties the kernel's memory and runs the page from top to bottom. All the courses are back.</li>
+  <li><strong>Change the project's code.</strong> Open <code>dojo_stats.py</code> in your editor, or by double-clicking it in JupyterLab's file list. Change the last line to put the biggest course first, and save it:
+<pre>return sorted(counts, key=lambda pair: pair[1], reverse=True)</pre>
+  Run the <code>import dojo_stats</code> cell and the <code>counts</code> cell again. The order hasn't changed. Python keeps a cache of modules it has already imported, so the second <code>import</code> doesn't read your file again.<sup class="cite"><a href="https://docs.python.org/3/reference/import.html#the-module-cache">[4]</a></sup> Restart and run all, and the new order appears.</li>
+  <li><strong>See what Git would see.</strong> Save the notebook, press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the terminal and confirm, to stop the server. Then:
+<pre>wc -c lessons_per_course.ipynb
+uv run jupyter nbconvert --clear-output --inplace lessons_per_course.ipynb
+wc -c lessons_per_course.ipynb</pre>
+  When this was written, the file went from about 227,000 bytes to under 3,000. Nearly all of it was the chart, which is stored inside the file as text.<sup class="cite"><a href="https://nbformat.readthedocs.io/en/5.3.0/format_description.html">[5]</a></sup> Clearing the outputs before you commit keeps your diffs about the code.<sup class="cite"><a href="https://nbconvert.readthedocs.io/en/latest/config_options.html">[6]</a></sup></li>
+  <li><strong>Your turn.</strong> Each course has a <code>"subject"</code>. In a new cell, count the lessons in each subject. When it works, move it into <code>dojo_stats.py</code> as a function, and leave one line in the notebook that calls it. Restart and run all to check.</li>
+</ol>
+
+<div class="note"><strong>What goes where?</strong> A good rule for a project: questions, charts and explanations stay in the notebook. Code you'd want to test, or use twice, moves to a module. This is advice, not something Jupyter enforces.</div>
+
+<div class="warn"><strong>Closing the tab doesn't stop the kernel.</strong> It keeps running, with its memory, until you shut it down from the Running panel on the left<sup class="cite"><a href="https://jupyterlab.readthedocs.io/en/stable/user/running.html">[7]</a></sup> or stop the server.</div>
+
+<div class="win"><strong>Your win:</strong> you can open a notebook in a project, prove which Python it uses, and make sure its results come from the code on the page.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The kernel is a separate process. The file only stores cells and outputs, and the browser only shows them.">
+    <legend>1. Where do your variables live while you work?</legend>
+    <label><input type="radio" name="q1" value="a"> In the notebook file</label>
+    <label><input type="radio" name="q1" value="b"> In the kernel's memory</label>
+    <label><input type="radio" name="q1" value="c"> In the browser tab</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The kernel imports from its own environment, so the kernel's Python is the thing to check: sys.executable tells you.">
+    <legend>2. A package is in your project, but the notebook can't import it. What do you check first?</legend>
+    <label><input type="radio" name="q2" value="a"> How many cells ran</label>
+    <label><input type="radio" name="q2" value="b"> Which browser is open</label>
+    <label><input type="radio" name="q2" value="c"> Which Python is running</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The module was already imported, so Python used its cached copy. A restart starts with an empty cache.">
+    <legend>3. You fixed a function in your module, but the notebook still shows the old result. Why?</legend>
+    <label><input type="radio" name="q3" value="a"> The kernel kept the old module</label>
+    <label><input type="radio" name="q3" value="b"> The notebook needs a new name</label>
+    <label><input type="radio" name="q3" value="c"> The server blocks your edited files</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="It clears the memory, then uses only what is on the page, in order. That is what anyone else opening it will get.">
+    <legend>4. What should you do before you share a notebook's results?</legend>
+    <label><input type="radio" name="q4" value="a"> Run only the final cell</label>
+    <label><input type="radio" name="q4" value="b"> Restart, then run every cell</label>
+    <label><input type="radio" name="q4" value="c"> Close, then reopen the tab</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://docs.jupyter.org/en/latest/what_is_jupyter.html">What is Jupyter?</a>, from the project itself. It's short, and it covers the same three parts.</p>
+<p>To use this in a project of your own, read <a href="https://docs.astral.sh/uv/guides/integration/jupyter/">Using uv with Jupyter</a>, which also covers VS Code.</p>
+<p>Keep the <a href="../reference/jupyter-basics.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “how do I add a notebook to my <code>ai/</code> project without changing its dependencies?”, or “when is a script better than a notebook?”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://docs.jupyter.org/en/latest/what_is_jupyter.html">Project Jupyter: What is Jupyter?</a></li>
+  <li><a href="https://docs.jupyter.org/en/latest/projects/architecture/content-architecture.html">Project Jupyter: architecture</a></li>
+  <li><a href="https://docs.astral.sh/uv/guides/integration/jupyter/">uv: Using uv with Jupyter</a></li>
+  <li><a href="https://docs.python.org/3/reference/import.html#the-module-cache">Python: the module cache</a></li>
+  <li><a href="https://nbformat.readthedocs.io/en/5.3.0/format_description.html">nbformat: the notebook file format</a></li>
+  <li><a href="https://nbconvert.readthedocs.io/en/latest/config_options.html">nbconvert: configuration options</a></li>
+  <li><a href="https://jupyterlab.readthedocs.io/en/stable/user/running.html">JupyterLab: managing kernels and terminals</a></li>
+</ol>
+
+<nav class="course">
+  <a href="../README.md">About this course</a>
+  <a href="../../index.html">All courses</a>
+  <a href="../reference/jupyter-basics.html">Cheat sheet</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>
