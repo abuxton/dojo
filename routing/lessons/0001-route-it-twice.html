@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Route it twice: which agent, which model</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#routing">Agent routing and model routers</a><span aria-hidden="true">›</span><span>Route it twice: which agent, which model</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">Agent and model routing · Lesson 0001 · about 15 minutes</div>
+  <h1>Route it twice: which agent, which model</h1>
+  <p class="lede">Tell agent routing from model routing, run a small version of both, and check whether a router earns its place.</p>
+</header>
+
+<p><strong>Mission link:</strong> you want to know when a router is worth adding to your own agents. That starts with knowing which question a router answers, and with one simple test that many routers fail.</p>
+
+<div class="note"><strong>You need Python 3.9 or later.</strong> Nothing else: no packages, no API key and no model. The requests, their right answers and the costs are made up, so that you can see every decision.</div>
+
+<h2>The idea</h2>
+<h3>Two questions, two routers</h3>
+<p>Routing “classifies an input and directs it to a specialized followup task”.<sup class="cite"><a href="https://www.anthropic.com/engineering/building-effective-agents">[1]</a></sup> People use the word for two different decisions:</p>
+
+<figure style="margin:1.3rem 0">
+<svg viewBox="0 0 680 150" role="img" aria-label="A request goes to the agent router, which picks an agent. That agent's work goes to the model router, which picks a small or a large model." style="width:100%;height:auto;font-family:var(--sans);font-size:15px">
+  <g style="fill:var(--code-bg);stroke:var(--edge)">
+    <rect x="1" y="50" width="100" height="50" rx="8"></rect>
+    <rect x="300" y="6" width="130" height="36" rx="8"></rect><rect x="300" y="57" width="130" height="36" rx="8"></rect><rect x="300" y="108" width="130" height="36" rx="8"></rect>
+    <rect x="604" y="26" width="75" height="36" rx="8"></rect><rect x="604" y="88" width="75" height="36" rx="8"></rect>
+  </g>
+  <g style="fill:var(--accent-soft);stroke:var(--accent)">
+    <rect x="140" y="45" width="120" height="60" rx="8"></rect><rect x="462" y="45" width="110" height="60" rx="8"></rect>
+  </g>
+  <g style="fill:none;stroke:var(--muted);stroke-width:1.5">
+    <path d="M101 75H140M260 75H300M260 75L300 24M260 75L300 126M430 75H462M430 24L462 65M430 126L462 85M572 75L604 44M572 75L604 106"></path>
+  </g>
+  <g style="fill:var(--ink)" text-anchor="middle">
+    <text x="51" y="80">Request</text>
+    <text x="200" y="71">Agent router</text><text x="200" y="91" style="fill:var(--muted)">who?</text>
+    <text x="365" y="29">hardware</text><text x="365" y="80">infrastructure</text><text x="365" y="131">writer</text>
+    <text x="517" y="71">Model router</text><text x="517" y="91" style="fill:var(--muted)">how capable?</text>
+    <text x="641" y="49">small</text><text x="641" y="111">large</text>
+  </g>
+</svg>
+</figure>
+
+<table>
+  <tr><th></th><th>Agent routing</th><th>Model routing</th></tr>
+  <tr><td>Asks</td><td>Who should do this?</td><td>How capable must the model be?</td></tr>
+  <tr><td>Changes</td><td>the instructions, tools and permissions</td><td>the price, speed and ability</td></tr>
+  <tr><td>Reads</td><td>the subject of the request</td><td>the difficulty of the request</td></tr>
+  <tr><td>Gone wrong</td><td>the right work lands on the wrong desk</td><td>a weak answer, or a bill you didn't need</td></tr>
+</table>
+<p>They're independent. An easy hardware question and a hard one go to the same agent, but perhaps not to the same model.</p>
+
+<h3>Agent routing runs on descriptions</h3>
+<p>In most tools a model does the choosing, and what it reads is each agent's description. “Claude uses each subagent's description to decide when to delegate tasks.”<sup class="cite"><a href="https://code.claude.com/docs/en/sub-agents">[2]</a></sup> OpenAI's guide asks for descriptions that are “short and concrete”.<sup class="cite"><a href="https://developers.openai.com/api/docs/guides/agents/orchestration">[3]</a></sup></p>
+<p>You also choose who answers afterwards. In a <em>handoff</em>, “control moves to the specialist agent”. With <em>agents as tools</em>, “the manager keeps ownership of the reply”.<sup class="cite"><a href="https://developers.openai.com/api/docs/guides/agents/orchestration">[3]</a></sup></p>
+
+<h3>Model routing runs on a threshold</h3>
+<p>The usual example is to send easy questions to a small, cheap model and hard ones to a more capable model.<sup class="cite"><a href="https://www.anthropic.com/engineering/building-effective-agents">[1]</a></sup> RouteLLM, a well-known research router, predicts the chance that the strong model would win. Below a threshold the weak model gets the request, and raising the threshold saves more money.<sup class="cite"><a href="https://arxiv.org/html/2406.18665v4">[4]</a></sup></p>
+<p>The hard part is that the router must guess the difficulty <em>before</em> anyone has tried the question.</p>
+
+<h2>The code</h2>
+<p>This lesson teaches from <a href="../exercises/0001_route.py"><code>exercises/0001_route.py</code></a>, written for the course, and its <a href="../exercises/0001_requests.json">twenty labelled requests</a>. Each router is a few lines:</p>
+<pre>def pick_agent(text):
+    """Who should do it? The agent whose description shares most words."""
+    shared = {name: len(words(text) &amp; words(about))
+              for name, about in AGENTS.items()}
+    best = max(shared, key=shared.get)
+    return best if shared[best] &gt; 0 else FALLBACK</pre>
+<pre>def difficulty(text):
+    """How hard is it, from 0 to 1? A first guess: longer means harder."""
+    return min(len(text.split()) / 40, 1)</pre>
+<p>Matching words stands in for the model that would read the descriptions. Here a score at or above the threshold goes to the <em>large</em> model, so a higher threshold again means a cheaper run.</p>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>routing/</code>, make a scratch copy and run it:
+<pre>mkdir -p tmp/0001
+cp exercises/0001_* tmp/0001/
+cd tmp/0001
+python3 0001_route.py</pre>
+  The agent router gets 10 of 10. Now look at the last table:
+<pre>model policy      good enough   cost
+all small         6             10
+all large         10            100
+your router       7             37
+same mix, random  7.2           37</pre></li>
+  <li><strong>Read the last row.</strong> It sends the <em>same number</em> of requests to the large model, but picks them at random. Your router scored 7 and chance averages 7.2. The router costs less than “all large” only because it uses the large model less. Its choices add nothing. Scroll up to see why: a long request to find one line in a log is easy, and “Is the argument in this blog post circular?” is short and hard.</li>
+  <li><strong>Break it on purpose:</strong> in your copy, change the <code>writer</code> description to this vague one. Predict which requests it will take, and which it will lose, then run it.
+<pre>"writer": "Helps with anything in this project",</pre>
+  The score falls to 7 of 10. The writer now takes a Flipper log and the time in Lisbon, and loses the blog post. Put the old description back.</li>
+  <li><strong>Your turn:</strong> write a better <code>difficulty()</code>. A tempting one looks for telling words:
+<pre>def difficulty(text):
+    hard = {"why", "safe", "circular", "contradict"}
+    return 1.0 if words(text) &amp; hard else 0.0</pre>
+  It gets 10 of 10 for a cost of 46, against 7.6 by chance. Before you celebrate, run it on requests it hasn't seen:
+<pre>python3 0001_route.py --unseen</pre>
+  It gets 6, against 6.4 by chance. Those words were picked by looking at the practice answers. Try to beat chance on the unseen set with a rule of your own, and look at that set as rarely as you can.</li>
+</ol>
+
+<div class="win"><strong>Your win:</strong> you can say which question a router answers, and test it against a random router that spends the same money.</div>
+
+<h2>Does this happen to real routers?</h2>
+<p>Yes. LiteLLM, which makes a routing gateway, has published this same test of its own routers, on 300 prompts (the page is dated December 2026). Its rule-based router, tuned on separate prompts, won 2.3 points more often than a shuffled version of itself, too little to rule out luck. A router that compared the meaning of prompts won 7.7 points more at a similar cost.<sup class="cite"><a href="https://docs.litellm.ai/docs/proxy/auto_routing_benchmark">[5]</a></sup> It's one test, of one family of models, so take the method from it and not the numbers.</p>
+<div class="warn"><strong>This lesson's requests are stacked.</strong> Several long, easy ones were written to fool the length rule. Ten requests also prove very little. To judge a router for real, label a hundred or more of your own.</div>
+
+<h2>Where you'll meet both</h2>
+<p>A Claude Code agent file holds one answer to each question. <code>description</code> is for the agent router, and <code>model</code> settles the model with no router at all:</p>
+<pre>---
+name: log-finder
+description: Finds lines in long logs. Use when asked to search a log.
+tools: Read, Grep
+model: haiku
+---
+
+Find what was asked for. Reply with the matching lines and nothing else.</pre>
+<p>Saved in a project's <code>.claude/agents/</code>, it sends log searches to a smaller model. If you leave <code>model</code> out, the agent normally runs on the same model as your conversation.<sup class="cite"><a href="https://code.claude.com/docs/en/sub-agents">[2]</a></sup> Often a fixed choice like this is all you need.</p>
+<table>
+  <tr><th>Also called routing</th><th>What it decides</th></tr>
+  <tr><td>Auto router, such as <code>openrouter/auto</code></td><td>A model and a reasoning effort for each request. It avoids switching models mid-conversation, because the new one has to rebuild the prompt cache.<sup class="cite"><a href="https://openrouter.ai/docs/guides/routing/routers/auto-router">[6]</a></sup></td></tr>
+  <tr><td>Provider routing</td><td>Which company runs a model you've <em>already</em> chosen, by price, speed and reliability.<sup class="cite"><a href="https://openrouter.ai/docs/guides/routing/provider-selection">[7]</a></sup></td></tr>
+</table>
+<p>And the cheapest router is none: “Start with one agent whenever you can.”<sup class="cite"><a href="https://developers.openai.com/api/docs/guides/agents/orchestration">[3]</a></sup></p>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="Agent routing is about who does the work: which instructions, tools and permissions apply.">
+    <legend>1. What does an agent router decide?</legend>
+    <label><input type="radio" name="q1" value="a"> Which provider runs the model</label>
+    <label><input type="radio" name="q1" value="b"> Which specialist does the work</label>
+    <label><input type="radio" name="q1" value="c"> Which model costs the least</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The mix is the same, so the cost is the same. Any gap left over comes from the router's choices.">
+    <legend>2. Why compare a model router with a random one that uses the same mix?</legend>
+    <label><input type="radio" name="q2" value="a"> It shows how fast it runs</label>
+    <label><input type="radio" name="q2" value="b"> It shows which provider is cheapest</label>
+    <label><input type="radio" name="q2" value="c"> It shows whether its choices help</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="The router only knows what the description says. A vague one matches work it shouldn't and misses work it should.">
+    <legend>3. An agent keeps getting work meant for others. What do you check first?</legend>
+    <label><input type="radio" name="q3" value="a"> The wording of its description</label>
+    <label><input type="radio" name="q3" value="b"> The size of its model</label>
+    <label><input type="radio" name="q3" value="c"> The cost of its tokens</label>
+  </fieldset>
+  <fieldset data-answer="b" data-why="Rules picked by looking at the answers fit those answers. Only requests kept aside show whether they generalise.">
+    <legend>4. Your rule scores 10 of 10 on the requests you tuned it with. What next?</legend>
+    <label><input type="radio" name="q4" value="a"> Lower the threshold a little</label>
+    <label><input type="radio" name="q4" value="b"> Test it on unseen requests</label>
+    <label><input type="radio" name="q4" value="c"> Add more words to it</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://www.anthropic.com/engineering/building-effective-agents">Building effective agents</a> (Anthropic). Read “When (and when not) to use agents” and “Workflow: Routing”.</p>
+<p>Keep the <a href="../reference/routing.html">routing cheat sheet and glossary</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “which of my own agents have descriptions that overlap?”, or “what would I log for a week to find out if a model router would save me money?”. It's your teacher.</div>
+
+<nav class="course">
+  <a href="../README.md">Routing Dojo</a>
+  <a href="../../index.html">All courses</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

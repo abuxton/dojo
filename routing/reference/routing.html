@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Routing cheat sheet and glossary</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body class="reference">
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#routing">Agent routing and model routers</a><span aria-hidden="true">›</span><span>Routing cheat sheet and glossary</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">Agent and model routing · Reference</div>
+  <h1>Routing cheat sheet and glossary</h1>
+  <p class="lede">Which router answers which question, and how to tell if it's any good.</p>
+</header>
+
+<h2>Which one do I need?</h2>
+<table>
+  <tr><th>Your problem</th><th>Try</th></tr>
+  <tr><td>One prompt is being pulled between different kinds of work</td><td>Agent routing</td></tr>
+  <tr><td>Some work needs different tools or permissions</td><td>Agent routing</td></tr>
+  <tr><td>One kind of work is always easy</td><td>A fixed small model for that agent, no router</td></tr>
+  <tr><td>Easy and hard requests arrive mixed together, and the bill matters</td><td>Model routing, tested first</td></tr>
+  <tr><td>The model is right but slow, dear or often down</td><td>Provider routing or fallbacks</td></tr>
+  <tr><td>None of these</td><td>One agent and one model</td></tr>
+</table>
+
+<h2>Ways to choose</h2>
+<table>
+  <tr><th>Method</th><th>Good</th><th>Bad</th></tr>
+  <tr><td>Rules (words, length)</td><td>free, instant, easy to read</td><td>misses other wordings; weak at judging difficulty</td></tr>
+  <tr><td>Similarity of meaning (embeddings)</td><td>copes with other wordings</td><td>needs example requests and an embedding model</td></tr>
+  <tr><td>A small model as classifier</td><td>reads the request properly</td><td>one more call, with its own cost, delay and mistakes</td></tr>
+  <tr><td>A trained router</td><td>learns from which answers people preferred</td><td>needs data like your own requests</td></tr>
+</table>
+<p>Sources: <a href="https://docs.litellm.ai/docs/proxy/auto_routing">LiteLLM auto routing</a>, <a href="https://arxiv.org/html/2406.18665v4">RouteLLM</a>.</p>
+
+<h2>Test a model router</h2>
+<ol>
+  <li>Collect real requests, and label the ones that the small model answers well enough.</li>
+  <li>Set some aside. Tune on the rest.</li>
+  <li>On the set-aside ones, compare four policies: all small, all large, your router, and the same mix at random.</li>
+  <li>Keep the router only if it clearly beats random, and costs clearly less than all large.</li>
+</ol>
+
+<h2>Write a description that routes</h2>
+<ul>
+  <li>Name the things: “Docker, Nomad and Ansible”, not “infrastructure help”.</li>
+  <li>Say when to use it, as in “Use when asked to search a log”.</li>
+  <li>Check that no two agents could both claim the same request.</li>
+  <li>Decide what happens when nothing fits.</li>
+</ul>
+
+<h2>Glossary</h2>
+<dl>
+  <dt><strong>Agent routing</strong></dt><dd>Choosing which agent does the work.</dd>
+  <dt><strong>Model routing</strong></dt><dd>Choosing which model does it, usually to save money on easy requests.</dd>
+  <dt><strong>Provider routing</strong></dt><dd>Choosing which company runs an already chosen model.</dd>
+  <dt><strong>Fallback</strong></dt><dd>What's used when nothing matches, or when the first choice fails.</dd>
+  <dt><strong>Handoff</strong></dt><dd>The specialist takes over the conversation. (<a href="https://developers.openai.com/api/docs/guides/agents/orchestration">OpenAI</a>)</dd>
+  <dt><strong>Agents as tools</strong></dt><dd>A manager calls specialists and writes the reply itself. (<a href="https://developers.openai.com/api/docs/guides/agents/orchestration">OpenAI</a>)</dd>
+  <dt><strong>Orchestrator and workers</strong></dt><dd>A central model splits up a task, hands out the parts and combines the results. A router only picks one path. (<a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic</a>)</dd>
+  <dt><strong>Threshold</strong></dt><dd>The score at which a request changes model. It sets the trade between cost and quality.</dd>
+  <dt><strong>Shuffled control</strong></dt><dd>The router's own mix of models, dealt out at random. (<a href="https://docs.litellm.ai/docs/proxy/auto_routing_benchmark">LiteLLM</a>)</dd>
+</dl>
+</main>
+</body>
+</html>
