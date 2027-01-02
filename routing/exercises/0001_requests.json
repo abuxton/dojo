@@ -1,0 +1,26 @@
+{
+  "practice": [
+    {"text": "What voltage does the Pico's GPIO pin give out?", "agent": "hardware", "needs": "small"},
+    {"text": "Two Pico cores share this sensor buffer without a lock. Is that safe?", "agent": "hardware", "needs": "large"},
+    {"text": "Here is the Flipper's serial log from this morning, all sixty lines of it, copied straight from the terminal with the timestamps left in. Please find the line that says the battery was low and tell me the time on it.", "agent": "hardware", "needs": "small"},
+    {"text": "List the Docker containers that are running", "agent": "infrastructure", "needs": "small"},
+    {"text": "Nomad keeps rescheduling one job every night and the logs look clean. Why?", "agent": "infrastructure", "needs": "large"},
+    {"text": "Rename the variable web_port to http_port everywhere in this Ansible playbook, which I have pasted below in full, and change nothing else in the file, not even the comments or the spacing.", "agent": "infrastructure", "needs": "small"},
+    {"text": "Fix the spelling in this lesson", "agent": "writer", "needs": "small"},
+    {"text": "Is the argument in this blog post circular?", "agent": "writer", "needs": "large"},
+    {"text": "Turn these rough notes into a blog post that a newcomer can follow. They cover three evenings of work, two of them contradict each other about what fixed the problem, and I need the post to say which one the evidence supports.", "agent": "writer", "needs": "large"},
+    {"text": "What time is it in Lisbon?", "agent": "general", "needs": "small"}
+  ],
+  "unseen": [
+    {"text": "Which Pico pin is ground?", "agent": "hardware", "needs": "small"},
+    {"text": "The sensor reads correctly alone but drifts whenever the radio is on. What is going on?", "agent": "hardware", "needs": "large"},
+    {"text": "Why is the little light blue?", "agent": "hardware", "needs": "small"},
+    {"text": "Show the command that restarts a Nomad job", "agent": "infrastructure", "needs": "small"},
+    {"text": "Can these two Ansible roles ever deadlock each other?", "agent": "infrastructure", "needs": "large"},
+    {"text": "Convert this Docker Compose file from tabs to spaces. It is long, about two hundred lines, and it has comments in it that I would like you to keep exactly where they are now.", "agent": "infrastructure", "needs": "small"},
+    {"text": "Make this lesson title sentence case", "agent": "writer", "needs": "small"},
+    {"text": "Does the conclusion of this blog post follow from its evidence?", "agent": "writer", "needs": "large"},
+    {"text": "Here are my notes from the meetup, about a page and a half of them, typed on my phone on the train home. Put them in alphabetical order by speaker and leave the words alone.", "agent": "writer", "needs": "small"},
+    {"text": "Plan a fair rota for five people with these clashing holidays", "agent": "general", "needs": "large"}
+  ]
+}

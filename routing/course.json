@@ -1,0 +1,16 @@
+{
+  "title": "Agent routing and model routers",
+  "subject": "AI",
+  "summary": "Two decisions that share a name: which agent does the work, and which model it runs on. Run both, then test whether a router beats chance.",
+  "mission": "Decide, with evidence, when my own agents need a router, and when a fixed choice will do.",
+  "mission_status": "draft",
+  "started": "2027-01",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Route it twice: which agent, which model", "file": "lessons/0001-route-it-twice.html",
+     "summary": "Agent and model routing, descriptions, thresholds, and a test against chance", "code": ["exercises/0001_route.py", "exercises/0001_requests.json"]}
+  ],
+  "reference": [
+    {"title": "Routing cheat sheet and glossary", "file": "reference/routing.html"}
+  ]
+}
