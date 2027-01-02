@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Borrow one workflow</title>
+<link rel="icon" href="https://blog.abcdevelopment.co.uk/assets/img/favicons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../common/teach/assets/style.css">
+</head>
+<body>
+<!-- blog theme: written by build_board.py, do not edit -->
+<aside class="blog" aria-label="Blog">
+<a class="site" href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Opinions of a Shadow Engineer! Back to the blog, opens in a new tab"><img src="../../common/teach/assets/avatar.jpg" alt="" width="112" height="112"><span><strong>Opinions of a Shadow Engineer!</strong><span class="to-blog">Back to the blog</span></span></a>
+<p class="tagline">Software. Enablement. The invisible work that matters.</p>
+<nav aria-label="Blog menu">
+<a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5"></path></svg>Home (blog)</a>
+<a href="https://blog.abcdevelopment.co.uk/tags/" target="_blank" rel="noopener" aria-label="Tags, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h8l10 10-7 7L3 11zM7.5 8.5h.01"></path></svg>Tags</a>
+<a href="https://blog.abcdevelopment.co.uk/categories/" target="_blank" rel="noopener" aria-label="Categories, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"></path></svg>Categories</a>
+<a href="https://blog.abcdevelopment.co.uk/archives/" target="_blank" rel="noopener" aria-label="Archives, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg>Archives</a>
+<a href="https://blog.abcdevelopment.co.uk/presentations/" target="_blank" rel="noopener" aria-label="Presentations, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3"></path></svg>Presentations</a>
+<a href="../../index.html" aria-current="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0M4 10h16M7 6.5V21M17 6.5V21"></path></svg>Dojo</a>
+<a href="https://blog.abcdevelopment.co.uk/about/" target="_blank" rel="noopener" aria-label="About, opens in a new tab"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01"></path></svg>About</a>
+</nav>
+</aside>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="https://blog.abcdevelopment.co.uk/" target="_blank" rel="noopener" aria-label="Home (blog), opens in a new tab">Home</a><span aria-hidden="true">›</span><a href="../../index.html">Dojo</a><span aria-hidden="true">›</span><a href="../../index.html#ecc">ECC: an agent toolkit, taken apart</a><span aria-hidden="true">›</span><span>Borrow one workflow</span></nav>
+<!-- end of blog theme -->
+<main>
+<header class="lesson">
+  <div class="kicker">ECC · Lesson 0005 · about 15 minutes</div>
+  <h1>Borrow one workflow</h1>
+  <p class="lede">Take one skill and one agent out of a very large toolkit, and use them on a small piece of code.</p>
+</header>
+
+<p><strong>Mission link:</strong> the useful question isn't whether to install ECC. It's which two or three files you would be glad to have written.</p>
+
+<h2>Warm-up, from memory</h2>
+<p>Answer in your head first. (<a href="0004-what-it-remembers.html">Lesson 0004</a> and earlier.)</p>
+<ol>
+  <li>Which stage of learning is off by default?</li>
+  <li>What score does an instinct need?</li>
+  <li>How many files did the smallest profile install?</li>
+</ol>
+
+<h2>The code</h2>
+<p><a href="../exercises/0005_slug/slug.js"><code>exercises/0005_slug/slug.js</code></a> turns a title into the end of a web address. It has one test, which passes, and a fault the test doesn't reach.</p>
+<pre>export function slug(title) {
+  return title.toLowerCase().replaceAll(" ", "-");
+}</pre>
+
+<h2>The idea</h2>
+<p>You might expect <code>ecc install --skills tdd-workflow</code> to install one skill. In version 2.2.3 it installs the whole module that holds it: 113 file operations. ECC's README also documents the plain way, which is to copy the files you want.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/README.md">[1]</a></sup> A skill is a folder and an agent is a file, so copying works.</p>
+<p>These two are good ones to start with. An independent write-up picks out the same pair.<sup class="cite"><a href="https://medium.com/@tentenco/everything-claude-code-inside-the-82k-star-agent-harness-thats-dividing-the-developer-community-4fe54feccbc1">[2]</a></sup></p>
+<ul>
+  <li><strong><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/skills/tdd-workflow/SKILL.md"><code>tdd-workflow</code></a></strong> is about order: a failing test first, then the smallest fix. Its best line is “A test that was only written but not compiled and executed does not count as RED.”<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/skills/tdd-workflow/SKILL.md">[3]</a></sup> It leaves no room to skip the run.</li>
+  <li><strong><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/agents/code-reviewer.md"><code>code-reviewer</code></a></strong> is about restraint. It reports a problem only if it's more than 80% confident, and groups similar ones.<sup class="cite"><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/agents/code-reviewer.md">[4]</a></sup> It runs on a cheaper model, with no editing tools, though it does have Bash.</li>
+</ul>
+
+<h2>Do it</h2>
+<ol class="steps">
+  <li>From <code>ecc/</code>, make a scratch copy and borrow the two parts:
+<pre>mkdir -p tmp &amp;&amp; cp -r exercises/0005_slug tmp/slug &amp;&amp; cd tmp/slug
+E=../npm/node_modules/ecc-universal
+mkdir -p .claude/skills .claude/agents
+cp -r $E/skills/tdd-workflow .claude/skills/
+cp $E/agents/code-reviewer.md .claude/agents/
+find .claude -type f</pre>
+Two files. Compare that with 113.</li>
+  <li>Read both before you use them:
+<pre>less .claude/skills/tdd-workflow/SKILL.md
+less .claude/agents/code-reviewer.md</pre>
+The skill is 583 lines. Which 20 would you keep?</li>
+  <li>Follow the skill by hand. Run <code>node --test</code>: one pass. Now add this to <code>slug.test.js</code>:
+<pre>test("punctuation disappears", () =&gt; {
+  assert.equal(slug("Hello, World!"), "hello-world");
+});</pre>
+Run it again. It fails with <code>'hello,-world!'</code>. That's <strong>RED</strong>, seen and not assumed.</li>
+  <li>Make it <strong>GREEN</strong> with the smallest change, in <code>slug.js</code>:
+<pre>return title.toLowerCase().match(/[a-z0-9]+/g).join("-");</pre>
+Run it: two passes.</li>
+  <li><strong>Break it on purpose.</strong> What does this version do with the title <code>"!!!"</code>? Write the test first, watch it fail, then decide what the answer should be.</li>
+  <li><strong>Your turn,</strong> with Claude this time. This uses your own account, so it isn't in the sandbox:
+<pre>git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm start
+claude</pre>
+Ask: <code>/tdd-workflow make slug handle accents, so "Café" gives "cafe"</code>. Then: <code>use the code-reviewer agent on my changes</code>. Did it run the failing test before it touched the code?</li>
+</ol>
+
+<div class="note"><strong>Why type the name?</strong> In a 200,000-token window, Claude Code's own skills nearly fill the description budget from lesson 0001. Here, even one borrowed skill was cut to its name. Typing <code>/tdd-workflow</code> doesn't depend on the description.</div>
+<div class="warn"><strong>Not run here:</strong> the last step. Everything up to it was.</div>
+
+<div class="win"><strong>Your win:</strong> you can take one idea out of a toolkit of hundreds, know every line you took, and use it today.</div>
+
+<h2>Check yourself</h2>
+<p>Answer from memory first. Feedback is instant.</p>
+<form class="quiz">
+  <fieldset data-answer="b" data-why="The flag brings in the whole module, 113 operations. Copying brings the files you name.">
+    <legend>1. Why copy the files instead of using <code>--skills</code>?</legend>
+    <label><input type="radio" name="q1" value="a"> The copy runs faster</label>
+    <label><input type="radio" name="q1" value="b"> The flag installs more</label>
+    <label><input type="radio" name="q1" value="c"> The flag needs payment</label>
+  </fieldset>
+  <fieldset data-answer="c" data-why="The skill insists that it&#x27;s run and fails for the intended reason.">
+    <legend>2. When does a new test count as RED?</legend>
+    <label><input type="radio" name="q2" value="a"> After it is written</label>
+    <label><input type="radio" name="q2" value="b"> After it is reviewed</label>
+    <label><input type="radio" name="q2" value="c"> After it has failed</label>
+  </fieldset>
+  <fieldset data-answer="a" data-why="It reports only what it&#x27;s more than 80% sure of, and groups similar findings.">
+    <legend>3. What keeps the reviewer's report short?</legend>
+    <label><input type="radio" name="q3" value="a"> A high confidence bar</label>
+    <label><input type="radio" name="q3" value="b"> A strict word limit</label>
+    <label><input type="radio" name="q3" value="c"> A very small model</label>
+  </fieldset>
+</form>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/affaan-m/ECC/blob/v2.2.3/skills/tdd-workflow/SKILL.md">the tdd-workflow skill itself</a>. Read the steps about RED and GREEN.</p>
+<p>Keep the <a href="../reference/ecc-cheat-sheet.html">cheat sheet</a> to hand.</p>
+
+<div class="ask"><strong>Stuck, or curious?</strong> Ask your agent: “cut this 583-line skill down to the 20 lines that change what you do”. It's your teacher.</div>
+
+<h2>Sources for this page</h2>
+<ol>
+  <li><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/README.md">ECC README, v2.2.3</a></li>
+  <li><a href="https://medium.com/@tentenco/everything-claude-code-inside-the-82k-star-agent-harness-thats-dividing-the-developer-community-4fe54feccbc1">Tenten: inside the 82k-star agent harness (18 March 2026)</a></li>
+  <li><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/skills/tdd-workflow/SKILL.md">ECC: the tdd-workflow skill</a></li>
+  <li><a href="https://github.com/affaan-m/ECC/blob/v2.2.3/agents/code-reviewer.md">ECC: the code-reviewer agent</a></li>
+</ol>
+<p>How far to trust each one is in <a href="../RESOURCES.md">RESOURCES.md</a>.</p>
+
+<nav class="course">
+  <a href="0004-what-it-remembers.html">Previous: 0004</a>
+  <a href="../../index.html">All courses</a>
+  <a href="0006-does-it-work.html">Next: 0006 Does it work? Read the evidence</a>
+</nav>
+</main>
+<script src="../../common/teach/assets/quiz.js"></script>
+</body>
+</html>

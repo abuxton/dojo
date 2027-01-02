@@ -1,0 +1,27 @@
+---
+id: run-the-tests
+trigger: "when finishing a change"
+confidence: 0.8
+domain: testing
+source: hand-written
+scope: project
+---
+
+# Run the tests
+
+## Action
+Run node --test before saying a change is done.
+
+---
+id: prefer-small-functions
+trigger: "when writing a new function"
+confidence: 0.5
+domain: code-style
+source: hand-written
+scope: project
+---
+
+# Prefer small functions
+
+## Action
+Keep new functions under 20 lines.

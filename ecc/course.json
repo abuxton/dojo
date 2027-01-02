@@ -1,0 +1,30 @@
+{
+  "title": "ECC: an agent toolkit, taken apart",
+  "subject": "AI",
+  "summary": "One of the biggest add-on collections for Claude Code, weighed, installed, tested by hand and judged: skills, agents, rules, hooks, memory and the evidence.",
+  "mission": "Understand ECC well enough to decide which parts are worth borrowing, and learn to judge any agent toolkit by its code and not its README.",
+  "mission_status": "draft",
+  "started": "2027-01",
+  "status": "live",
+  "readme": "README.md",
+  "lessons": [
+    {"id": "0001", "title": "Map it and weigh it", "file": "lessons/0001-map-it-and-weigh-it.html",
+     "summary": "The five kinds of part, when each loads, and what it costs in context", "code": ["exercises/sandbox.sh", "exercises/0001_surfaces.py"]},
+    {"id": "0002", "title": "Install it where it can't hurt", "file": "lessons/0002-install-it-where-it-cant-hurt.html",
+     "summary": "Dry run, install, doctor, repair and uninstall, in a pretend home folder", "code": ["exercises/sandbox.sh"]},
+    {"id": "0003", "title": "Fire a hook by hand", "file": "lessons/0003-fire-a-hook-by-hand.html",
+     "summary": "JSON in, exit code out; blocks, pauses and rewrites; a way round a guard",
+     "code": ["exercises/0003_fire.sh", "exercises/0003_payloads/edit-eslint-config.json", "exercises/0003_payloads/edit-app.json", "exercises/0003_payloads/commit-no-verify.json", "exercises/0003_payloads/delete-build.json", "exercises/0003_payloads/start-dev-server.json"]},
+    {"id": "0004", "title": "What it remembers about you", "file": "lessons/0004-what-it-remembers.html",
+     "summary": "Observations, instincts, redaction and the memory vault",
+     "code": ["exercises/0003_payloads/fake-secrets.json", "exercises/0003_payloads/session-start.json", "exercises/0004_instincts/learned.yaml"]},
+    {"id": "0005", "title": "Borrow one workflow", "file": "lessons/0005-borrow-one-workflow.html",
+     "summary": "Copy one skill and one agent, then work RED to GREEN", "code": ["exercises/0005_slug/slug.js", "exercises/0005_slug/slug.test.js", "exercises/0005_slug/package.json"]},
+    {"id": "0006", "title": "Does it work? Read the evidence", "file": "lessons/0006-does-it-work.html",
+     "summary": "A paired experiment, McNemar's test, and a verdict of your own", "code": ["exercises/0006_mcnemar.py"]}
+  ],
+  "reference": [
+    {"title": "The claims and the code, with sources", "file": "reference/ecc-claims-and-code.html"},
+    {"title": "ECC cheat sheet", "file": "reference/ecc-cheat-sheet.html"}
+  ]
+}

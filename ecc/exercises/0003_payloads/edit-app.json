@@ -1,0 +1,1 @@
+{"session_id": "lesson", "tool_name": "Edit", "tool_input": {"file_path": "app.js", "old_string": "1", "new_string": "2"}}
